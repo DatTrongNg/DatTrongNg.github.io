@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Carviz 360 Viewer</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work
+   IDEA a showroom turntable you push with your hand
+   PICTURE the car itself, full width, dragged to turn
+   COLOUR deck ink, paper and burnt orange
+   TYPE Space Grotesk + Inter, as in the deck
+   LAYOUT title and car switch on one row, stage under it, controls below; same order on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#F4F3EF,#14202B);--ink:light-dark(#14202B,#F4F3EF);--soft:light-dark(#4A5560,#B8C4CC);--panel:light-dark(#FBFAF7,#1F2E3B);--line:light-dark(#CFCBC0,#3B5064);--accent:light-dark(#B4501F,#F0A06A);--on:light-dark(#FBFAF7,#14202B)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,Arial,sans-serif;overflow-x:clip}
+main{max-width:1180px;margin:0 auto;padding-block:24px 40px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin-bottom:16px}
+h1{font:600 clamp(28px,4vw,40px)/1.1 'Space Grotesk',Arial,sans-serif;margin:0}
+button{font:600 16px Inter,Arial,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,.stage:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cars,.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stage{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#dcdad5;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.stage.grab{cursor:grabbing}
+canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.msg{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:#14202B;color:#F4F3EF;padding:8px 18px;border-radius:10px;font-size:15px;white-space:nowrap;pointer-events:none}
+.ctl{margin-top:14px}
+.ctl span{color:var(--soft);font-variant-numeric:tabular-nums;margin-left:8px}
+.note{color:var(--soft);margin:14px 0 0}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Turn the car</h1>
+<div class="cars"><button id="b-tcross" data-car="tcross" aria-pressed="true">VW T-Cross</button><button id="b-master" data-car="master" aria-pressed="false">Renault Master</button></div></header>
+<div class="stage" id="stage" tabindex="0" role="img" aria-label="Car on a turntable. Drag, or use the left and right arrow keys, to turn it."><canvas id="cv" width="1280" height="720"></canvas><div class="msg" id="msg" role="status">Loading</div></div>
+<div class="ctl"><button id="play">Play</button><button id="reset">Reset</button><span id="lbl">1 / 180</span></div>
+<p class="note">Drag to turn, flick to glide. Arrow keys and space work too. 720p, plates masked on the 4 key frames only.</p>
+</main>
+<script>
+{
+const N=180,RANGE=.5,$=id=>document.getElementById(id),stage=$('stage'),cx=$('cv').getContext('2d'),msg=$('msg');
+const cars={};let cur=null,idx=0,drag=false,x0=0,i0=0,smp=[],raf=0,playT=0,hintDone=false;
+const show=i=>{idx=((i%N)+N)%N;const a=cars[cur]&&cars[cur].imgs;if(a)cx.drawImage(a[idx],0,0,1280,720);$('lbl').textContent=(idx+1)+' / '+N};
+const ready=()=>!!(cars[cur]&&cars[cur].imgs);
+const say=t=>{msg.textContent=t;msg.hidden=!t};
+const stopGlide=()=>{cancelAnimationFrame(raf);raf=0};
+const stop=()=>{clearInterval(playT);playT=0;$('play').textContent='Play'};
+const toggle=()=>{if(playT)return stop();if(!ready())return;stopGlide();$('play').textContent='Pause';playT=setInterval(()=>show(idx+1),33)};
+async function load(name){
+  const c=cars[name]={};
+  try{
+    const r=await fetch('assets/carviz360/'+name+'.json');if(!r.ok)throw Error(r.status);
+    const list=await r.json();let done=0;
+    c.imgs=null;
+    const imgs=await Promise.all(list.map(async b=>{const im=new Image();im.src='data:image/webp;base64,'+b;await im.decode();done++;if(cur===name)say('Loading '+Math.round(done/N*100)+'%');return im}));
+    c.imgs=imgs;
+    if(cur===name){say(hintDone?'':'Drag to turn');show(idx)}
+  }catch(e){delete cars[name];if(cur===name)say('Could not load this car. Choose it again to retry.')}
+}
+function pick(name){
+  if(drag)up();stop();stopGlide();cur=name;idx=0;
+  document.querySelectorAll('[data-car]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.car===name));
+  if(ready()){say(hintDone?'':'Drag to turn');show(0)}
+  else{cx.clearRect(0,0,1280,720);say('Loading');if(!cars[name])load(name)}
+}
+function glide(v){
+  const T=Math.min(1200,Math.max(350,Math.abs(v)*5000)),D=v*T/3,s=idx,t0=performance.now();
+  const tick=()=>{const p=Math.min(1,(performance.now()-t0)/T);show(Math.round(s+D*(1-(1-p)**3)));
+    raf=(p>=1||Math.abs(D)*3*(1-p)**2/T<.01)?0:requestAnimationFrame(tick)};
+  raf=requestAnimationFrame(tick);
+}
+function up(){
+  if(!drag)return;drag=false;stage.classList.remove('grab');
+  const now=performance.now(),a=smp.filter(s=>s.t>now-120);
+  if(a.length>1&&!matchMedia('(prefers-reduced-motion:reduce)').matches){const f=a[0],l=a[a.length-1],dt=l.t-f.t;
+    if(dt>0){const raw=(l.x-f.x)/dt*N/stage.clientWidth*RANGE*.6,v=Math.sign(raw)*Math.min(Math.abs(raw),.67);if(Math.abs(v)>.015)glide(v)}}
+}
+stage.addEventListener('pointerdown',e=>{if(!ready()||e.button)return;stopGlide();stop();drag=true;x0=e.clientX;i0=idx;smp=[];try{stage.setPointerCapture(e.pointerId)}catch(_){}stage.classList.add('grab');hintDone=true;say('')});
+stage.addEventListener('pointermove',e=>{if(!drag)return;smp.push({x:e.clientX,t:performance.now()});if(smp.length>6)smp.shift();show(i0+Math.round((e.clientX-x0)/stage.clientWidth*N*RANGE))});
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
+$('play').onclick=toggle;$('reset').onclick=()=>{stop();stopGlide();show(0)};
+document.querySelectorAll('[data-car]').forEach(b=>b.onclick=()=>pick(b.dataset.car));
+addEventListener('keydown',e=>{if(!ready())return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();stop();stopGlide();show(idx+(e.key==='ArrowRight'?1:-1))}
+  else if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}});
+pick('tcross');
+}
+</script>
+</body>
+</html>
