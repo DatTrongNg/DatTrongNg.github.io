@@ -54,7 +54,9 @@
   // ───────────────────────── state
   let BOOKS = [];
   let STORIES = null;
-  const chIndex = {};        // chapter id → { book, meta, i }
+  const chIndex = {};        // chapter id → { book, meta, i, g }
+  const ALL = [];            // every chapter of every book, in reading order
+  let quizKeys = null;       // keyboard handler of the quiz page
   const storyByAnchor = {};  // "ch#anchor" → [story]
   const settings = Object.assign({ zh: true, hv: true, notes: true, fs: 17 }, store.get('settings', {}));
 
@@ -71,25 +73,26 @@
   async function boot() {
     applySettings();
     BOOKS = await getJSON('data/books.json');
-    BOOKS.forEach((b) => b.chapters.forEach((c, i) => { chIndex[c.id] = { book: b, meta: c, i }; }));
+    BOOKS.forEach((b) => b.chapters.forEach((c, i) => { chIndex[c.id] = { book: b, meta: c, i, g: ALL.length }; ALL.push(c); }));
     window.addEventListener('hashchange', route);
     route();
-    getJSON('data/stories.json').then((s) => {
-      STORIES = s;
-      s.stories.forEach((st) => st.refs.forEach((r) => {
-        (storyByAnchor[r.ch + '#' + r.a] = storyByAnchor[r.ch + '#' + r.a] || []).push(st);
-      }));
-    });
+    stories().catch(() => null);
   }
 
-  async function stories() {
-    if (!STORIES) {
-      STORIES = await getJSON('data/stories.json');
-      STORIES.stories.forEach((st) => st.refs.forEach((r) => {
-        (storyByAnchor[r.ch + '#' + r.a] = storyByAnchor[r.ch + '#' + r.a] || []).push(st);
-      }));
+  let storiesP = null;
+  function stories() {
+    if (!storiesP) {
+      storiesP = getJSON('data/stories.json').then((s) => {
+        STORIES = s;
+        s.stories.forEach((st) => st.refs.forEach((r) => {
+          const k = r.ch + '#' + r.a;
+          if (!(storyByAnchor[k] = storyByAnchor[k] || []).includes(st)) storyByAnchor[k].push(st);
+        }));
+        return s;
+      });
+      storiesP.catch(() => { storiesP = null; });
     }
-    return STORIES;
+    return storiesP;
   }
 
   // ───────────────────────── router
@@ -117,6 +120,7 @@
   async function route() {
     const parts = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
     if (scrollSaver) { window.removeEventListener('scroll', scrollSaver); scrollSaver = null; }
+    quizKeys = null;
     closeSheet();
     setPager(null);
     view.classList.remove('wide');
@@ -124,8 +128,9 @@
       switch (parts[0]) {
         case 'book': return await renderBook(parts[1]);
         case 'read': return await renderRead(parts[1], parts[2]);
-        case 'stories': return await renderStories(parts[1]);
-        case 'story': return await renderStories(null, parts[1]);
+        case 'stories': location.replace('#/quiz' + (parts[1] ? '/' + parts[1] : '')); return;
+        case 'quiz': return await renderQuiz(parts[1]);
+        case 'story': return await renderQuiz(null, parts[1]);
         case 'search': return await renderSearch(parts.slice(1).join('/'));
         default: return renderLibrary();
       }
@@ -160,7 +165,7 @@
       h('div', { class: 'eyebrow' }, 'Nho học · Kinh điển'),
       h('h1', { class: 'page-title' }, 'Tứ Thư Ngũ Kinh', h('span', { class: 'zh' }, '四書五經')),
       h('p', { class: 'lede' }, 'Đọc từng thiên, từng bài; xem song song chữ Hán, âm Hán-Việt và bản dịch. Mục ',
-        h('a', { href: '#/stories' }, 'Truyện & Điển tích'), ' gom lại những mẩu chuyện ngắn và thành ngữ rải rác trong sách, kèm nguồn dẫn đến đúng bài.'),
+        h('a', { href: '#/quiz' }, 'Quiz card'), ' biến những mẩu chuyện ngắn và điển tích rải rác trong sách thành thẻ hỏi đáp, kèm nguồn dẫn đến đúng bài.'),
       lastInfo ? h('a', { class: 'continue', href: `#/read/${last.ch}${last.a ? '/' + last.a : ''}` },
         h('span', null, h('small', null, 'Đọc tiếp'), h('strong', null, `${lastInfo.book.title} · ${lastInfo.meta.title}`),
           last.a && last.a.startsWith('b-') ? h('small', null, `Bài ${last.a.slice(2)}`) : null),
@@ -197,7 +202,7 @@
     const extra = b.chapters.filter((c) => !c.num);
     const numbered = b.chapters.filter((c) => c.num);
     setView(
-      h('div', { class: 'crumbs' }, h('a', { href: '#/' }, 'Sách'), '›', b.group),
+      h('div', { class: 'crumbs' }, h('a', { href: '#/' }, 'Sách'), h('span', null, '›'), h('span', null, b.group)),
       h('h1', { class: 'page-title' }, b.title, h('span', { class: 'zh' }, b.zh)),
       h('p', { class: 'lede' }, b.desc),
       extra.length ? h('div', { class: 'tools' }, extra.map((c) => h('a', { class: 'chip', href: `#/read/${c.id}` }, c.title))) : null,
@@ -275,7 +280,11 @@
   }
   function closeSheet() { $('#sheet').hidden = true; }
   $('#sheet-close').addEventListener('click', closeSheet);
-  $('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet' || e.target.closest('.sheet-body a')) closeSheet(); });
+  $('#sheet').addEventListener('click', (e) => {
+    const a = e.target.closest('.sheet-body a');
+    if (e.target.id === 'sheet' || a) closeSheet();
+    if (a && a.getAttribute('href') === location.hash) { e.preventDefault(); route(); }
+  });
 
   function scrollToAnchor(a) {
     const el = a && document.getElementById(a);
@@ -297,8 +306,8 @@
     const heads = ch.blocks.map((b, k) => [b, k]).filter(([b]) => b.t === 'h');
 
     const head = h('header', { class: 'reader-head' },
-      h('div', { class: 'crumbs' }, h('a', { href: '#/' }, 'Sách'), '›',
-        multi ? h('a', { href: `#/book/${book.id}` }, book.title) : book.group,
+      h('div', { class: 'crumbs' }, h('a', { href: '#/' }, 'Sách'), h('span', null, '›'),
+        multi ? h('a', { href: `#/book/${book.id}` }, book.title) : h('span', null, book.group),
         meta.subtitle ? [h('span', null, '›'), h('span', null, meta.subtitle)] : null),
       meta.symbol ? h('span', { class: 'hex-sym', 'aria-hidden': 'true' }, meta.symbol) : null,
       h('h1', { class: 'page-title' }, multi ? meta.title : book.title, h('span', { class: 'zh' }, meta.zh || (multi ? '' : book.zh))),
@@ -319,17 +328,36 @@
     }
     setView(head, body);
 
-    const toc = () => {
-      if (multi) openSheet(book.title, chapterList(book.chapters, id));
-      else openSheet(book.title, h('ul', { class: 'ch-list' }, heads.map(([b, k]) =>
-        h('li', null, h('a', { href: `#/read/${id}/k-${k}` }, h('span', { class: 'ch-name' }, b.x))))));
+    const headList = heads.length ? h('ul', { class: 'ch-list toc-heads' }, heads.map(([b, k]) =>
+      h('li', null, h('a', { href: `#/read/${id}/k-${k}` }, h('span', { class: 'ch-name' }, b.x))))) : null;
+    const toc = () => openSheet('Mục lục', h('div', { class: 'toc' }, BOOKS.map((b) => {
+      const here = b === book;
+      const n = b.chapters.length;
+      return h('details', { class: 'toc-book' + (here ? ' here' : ''), open: here },
+        h('summary', null,
+          h('span', { class: 'toc-zh' }, b.zh),
+          h('span', { class: 'toc-title' }, b.title),
+          h('span', { class: 'toc-n' }, n > 1 ? `${n} chương` : b.group)),
+        n > 1 ? chapterList(b.chapters, id)
+          : here && headList ? headList
+            : h('ul', { class: 'ch-list' }, h('li', null, h('a', { href: `#/read/${b.chapters[0].id}`, class: here ? 'current' : null },
+              h('span', { class: 'ch-name' }, 'Đọc ' + b.title)))));
+    })));
+    const near = (c) => {
+      if (!c) return null;
+      const cb = chIndex[c.id].book;
+      return { id: c.id, title: cb === book && multi ? c.title : cb.chapters.length > 1 ? `${cb.title} · ${c.title}` : cb.title };
     };
+    const prevC = near(ALL[info.g - 1]), nextC = near(ALL[info.g + 1]);
     setPager({
-      prev: multi && i > 0 ? book.chapters[i - 1] : null,
-      next: multi && i < book.chapters.length - 1 ? book.chapters[i + 1] : null,
+      prev: prevC,
+      next: nextC,
       pos: multi ? `${i + 1} / ${book.chapters.length}` : book.title,
       toc,
     });
+    if (nextC) body.appendChild(h('a', { class: 'next-card', href: `#/read/${nextC.id}` },
+      h('span', null, h('small', null, chIndex[nextC.id].book === book ? 'Chương tiếp' : 'Sách tiếp theo'), h('strong', null, nextC.title)),
+      h('span', { 'aria-hidden': 'true' }, '→')));
 
     requestAnimationFrame(() => scrollToAnchor(anchor));
 
@@ -352,73 +380,162 @@
     done(multi ? `${meta.title} · ${book.title}` : book.title);
   }
 
-  // ───────────────────────── stories
-  async function renderStories(catId, openId) {
+  // ───────────────────────── quiz cards
+  const quiz = { key: null, order: [], pos: 0, opts: {}, ans: {}, flipped: false };
+
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+
+  function buildDeck(S, cat, doShuffle) {
+    const list = S.stories.filter((s) => !cat || s.cat === cat);
+    quiz.key = cat || '';
+    quiz.order = list.map((s) => s.id);
+    if (doShuffle) shuffle(quiz.order);
+    quiz.pos = 0; quiz.ans = {}; quiz.opts = {}; quiz.flipped = false;
+    for (const s of list) {
+      const same = shuffle(S.stories.filter((x) => x.id !== s.id && x.cat === s.cat));
+      const other = shuffle(S.stories.filter((x) => x.id !== s.id && x.cat !== s.cat));
+      quiz.opts[s.id] = shuffle([s, ...same.concat(other).slice(0, 3)].map((x) => x.id));
+    }
+  }
+
+  async function renderQuiz(catId, openId) {
     setTab('stories');
     view.classList.add('wide');
     setView(h('p', { class: 'loading' }, 'Đang tải…'));
     const S = await stories();
-    const cats = S.categories;
-    const catOf = Object.fromEntries(cats.map((c) => [c.id, c]));
-    if (openId) {
-      const st = S.stories.find((s) => s.id === openId);
-      if (st) catId = null;
-    }
-    const cur = catOf[catId] ? catId : null;
-    const list = S.stories.filter((s) => !cur || s.cat === cur);
+    const byId = Object.fromEntries(S.stories.map((s) => [s.id, s]));
+    const catOf = Object.fromEntries(S.categories.map((c) => [c.id, c]));
+    let cur = catOf[catId] ? catId : null;
+    if (openId && byId[openId] && cur && byId[openId].cat !== cur) cur = null;
+    if (quiz.key !== (cur || '')) buildDeck(S, cur, false);
+    if (openId && quiz.order.includes(openId)) { quiz.pos = quiz.order.indexOf(openId); quiz.flipped = true; }
 
-    const grid = h('div', { class: 'story-grid' }, list.map((s) => storyCard(s, catOf)));
-    setView(
-      h('div', { class: 'eyebrow' }, `${S.stories.length} mẩu chuyện`),
-      h('h1', { class: 'page-title' }, 'Truyện & Điển tích', h('span', { class: 'zh' }, '故事')),
-      h('p', { class: 'lede' }, 'Những câu chuyện ngắn trong Luận Ngữ và những câu nói đã thành điển tích. Mỗi truyện có nguồn dẫn: bấm “Xem nguyên văn” để đọc bản gốc ngay tại chỗ, hoặc bấm vào mã bài để mở trong sách.'),
-      h('div', { class: 'filters' },
-        h('a', { class: 'chip' + (cur ? '' : ' on'), href: '#/stories' }, `Tất cả · ${S.stories.length}`),
-        cats.map((c) => h('a', { class: 'chip' + (cur === c.id ? ' on' : ''), href: `#/stories/${c.id}` },
-          `${c.title} · ${S.stories.filter((s) => s.cat === c.id).length}`))),
-      h('p', { class: 'cat-desc' }, cur ? catOf[cur].desc : ''),
-      grid
-    );
-    done('Truyện & Điển tích');
-    if (openId) {
-      const card = document.getElementById('s-' + openId);
-      if (card) {
-        await toggleSource(card, S.stories.find((s) => s.id === openId), true);
-        card.scrollIntoView({ block: 'start' });
+    const stage = h('div', { class: 'qz-stage' });
+    const dots = h('div', { class: 'qz-dots', 'aria-label': 'Tất cả thẻ' });
+    const score = h('span', { class: 'qz-score' });
+    const counter = h('span', { class: 'qz-count' });
+    const bar = h('div', { class: 'qz-bar' }, h('span'));
+    const prevBtn = h('button', { class: 'pg-btn', onclick: () => go(-1) }, h('span', { 'aria-hidden': 'true' }, '←'), h('span', { class: 'pg-label' }, 'Thẻ trước'));
+    const nextBtn = h('button', { class: 'pg-btn pg-next', onclick: () => go(1) }, h('span', { class: 'pg-label' }, 'Thẻ sau'), h('span', { 'aria-hidden': 'true' }, '→'));
+
+    function go(d) {
+      const n = quiz.pos + d;
+      if (n < 0 || n >= quiz.order.length) return;
+      quiz.pos = n; quiz.flipped = !!quiz.ans[quiz.order[n]];
+      draw(true);
+    }
+
+    function choose(id, pick) {
+      if (quiz.ans[id]) return;
+      quiz.ans[id] = { pick, ok: pick === id };
+      draw(false);
+      setTimeout(() => { quiz.flipped = true; draw(false); }, 650);
+    }
+
+    function front(s) {
+      const a = quiz.ans[s.id];
+      const hint = h('p', { class: 'qz-hint', hidden: true }, 'Nhân vật: ' + s.people.join(', '));
+      return h('div', { class: 'qz-face qz-front' },
+        h('div', { class: 'qz-top' }, h('span', { class: 'story-cat' }, catOf[s.cat].title), h('span', { class: 'qz-n' }, `#${quiz.pos + 1}`)),
+        h('p', { class: 'qz-ask' }, s.quote ? 'Câu nói này nằm trong truyện nào?' : 'Đây là truyện nào?'),
+        s.quote ? h('blockquote', { class: 'qz-quote' }, '“' + s.quote + '”') : h('p', { class: 'qz-sum' }, s.summary),
+        h('div', { class: 'qz-opts' }, quiz.opts[s.id].map((oid, k) => h('button', {
+          class: 'qz-opt' + (a ? (oid === s.id ? ' right' : oid === a.pick ? ' wrong' : ' dim') : ''),
+          disabled: !!a, onclick: () => choose(s.id, oid),
+        }, h('span', { class: 'qz-key' }, 'ABCD'[k]), byId[oid].title))),
+        h('div', { class: 'qz-actions' },
+          h('button', { class: 'chip', onclick: () => { hint.hidden = false; } }, 'Gợi ý'),
+          h('button', { class: 'chip', onclick: () => { quiz.flipped = true; draw(false); } }, 'Lật thẻ ↻')),
+        hint);
+    }
+
+    function back(s) {
+      const a = quiz.ans[s.id];
+      const srcBox = h('div', { class: 'src text', hidden: true });
+      const srcBtn = h('button', { class: 'toggle-src' }, 'Xem nguyên văn ▾');
+      srcBtn.addEventListener('click', async () => {
+        if (!srcBox.hidden) { srcBox.hidden = true; srcBtn.textContent = 'Xem nguyên văn ▾'; return; }
+        srcBox.hidden = false; srcBtn.textContent = 'Thu gọn ▴';
+        if (!srcBox.childElementCount) await fillSource(srcBox, s);
+      });
+      return h('div', { class: 'qz-face qz-back' },
+        h('div', { class: 'qz-top' }, h('span', { class: 'story-cat' }, catOf[s.cat].title),
+          a ? h('span', { class: 'qz-verdict ' + (a.ok ? 'ok' : 'no') }, a.ok ? '✓ Chính xác' : '✗ Chưa đúng') : h('span', { class: 'qz-n' }, `#${quiz.pos + 1}`)),
+        h('h3', null, s.title),
+        h('div', { class: 'people' }, s.people.join(' · ')),
+        h('p', { class: 'story-sum' }, s.summary),
+        s.quote ? h('blockquote', null, '“' + s.quote + '”') : null,
+        h('div', { class: 'story-foot' },
+          s.refs.map((r) => h('a', { class: 'ref-chip', href: `#/read/${r.ch}/${r.a}` }, r.label)),
+          srcBtn),
+        srcBox,
+        h('div', { class: 'qz-actions' },
+          h('button', { class: 'chip', onclick: () => { quiz.flipped = false; draw(false); } }, '↻ Mặt trước'),
+          quiz.pos < quiz.order.length - 1 ? h('button', { class: 'chip on', onclick: () => go(1) }, 'Thẻ tiếp →') : null));
+    }
+
+    function draw(scroll) {
+      const s = byId[quiz.order[quiz.pos]];
+      const card = h('article', { class: 'qz-card' + (quiz.flipped ? ' flipped' : ''), id: 's-' + s.id },
+        h('div', { class: 'qz-inner' }, front(s), back(s)));
+      stage.replaceChildren(card);
+      const done_ = Object.values(quiz.ans);
+      const right = done_.filter((x) => x.ok).length;
+      score.textContent = done_.length ? `Đúng ${right} / ${done_.length}` : 'Chưa trả lời thẻ nào';
+      counter.textContent = `${quiz.pos + 1} / ${quiz.order.length}`;
+      bar.firstChild.style.width = (100 * done_.length / quiz.order.length) + '%';
+      prevBtn.disabled = quiz.pos === 0;
+      nextBtn.disabled = quiz.pos === quiz.order.length - 1;
+      dots.replaceChildren(...quiz.order.map((id, k) => {
+        const a = quiz.ans[id];
+        return h('button', {
+          class: 'qz-dot' + (k === quiz.pos ? ' cur' : '') + (a ? (a.ok ? ' ok' : ' no') : ''),
+          title: a ? byId[id].title : `Thẻ ${k + 1}`, 'aria-label': `Thẻ ${k + 1}`,
+          onclick: () => { quiz.pos = k; quiz.flipped = !!quiz.ans[id]; draw(true); },
+        }, String(k + 1));
+      }));
+      history.replaceState(null, '', cur ? `#/quiz/${cur}` : '#/quiz');
+      if (scroll) stage.scrollIntoView({ block: 'nearest' });
+    }
+
+    quizKeys = (e) => {
+      const s = quiz.order[quiz.pos];
+      if (e.key === 'ArrowLeft') go(-1);
+      else if (e.key === 'ArrowRight') go(1);
+      else if (e.key === ' ' || e.key === 'Enter') { if (e.target.closest && e.target.closest('button,a')) return; e.preventDefault(); quiz.flipped = !quiz.flipped; draw(false); }
+      else if (!quiz.flipped && /^[1-4a-dA-D]$/.test(e.key)) {
+        const k = /\d/.test(e.key) ? +e.key - 1 : 'abcd'.indexOf(e.key.toLowerCase());
+        const oid = quiz.opts[s][k];
+        if (oid) choose(s, oid);
       }
-    } else {
-      window.scrollTo(0, 0);
-    }
+    };
+
+    setView(
+      h('div', { class: 'eyebrow' }, `${S.stories.length} thẻ · truyện & điển tích`),
+      h('h1', { class: 'page-title' }, 'Quiz card', h('span', { class: 'zh' }, '問答')),
+      h('p', { class: 'lede' }, 'Mỗi thẻ là một truyện ngắn hoặc điển tích trong sách. Đọc câu hỏi, chọn đáp án, thẻ sẽ lật ra phần tóm tắt và nguồn dẫn đến đúng bài. Phím tắt: 1–4 chọn, Space lật thẻ, ← → chuyển thẻ.'),
+      h('div', { class: 'filters' },
+        h('a', { class: 'chip' + (cur ? '' : ' on'), href: '#/quiz' }, `Tất cả · ${S.stories.length}`),
+        S.categories.map((c) => h('a', { class: 'chip' + (cur === c.id ? ' on' : ''), href: `#/quiz/${c.id}` },
+          `${c.title} · ${S.stories.filter((s) => s.cat === c.id).length}`))),
+      h('div', { class: 'qz-tools' }, score,
+        h('span', { class: 'qz-tool-btns' },
+          h('button', { class: 'chip', onclick: () => { buildDeck(S, cur, true); draw(true); } }, '⤨ Trộn thẻ'),
+          h('button', { class: 'chip', onclick: () => { buildDeck(S, cur, false); draw(true); } }, '↺ Làm lại'))),
+      bar,
+      stage,
+      h('div', { class: 'qz-nav' }, prevBtn, counter, nextBtn),
+      dots);
+    draw(false);
+    if (openId) stage.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
+    done('Quiz card');
   }
 
-  function storyCard(s, catOf) {
-    const btn = h('button', { class: 'toggle-src', 'aria-expanded': 'false' }, 'Xem nguyên văn ▾');
-    const card = h('article', { class: 'story', id: 's-' + s.id },
-      h('div', { class: 'story-cat' }, catOf[s.cat].title),
-      h('h3', null, h('a', { href: `#/story/${s.id}` }, s.title)),
-      h('div', { class: 'people' }, s.people.join(' · ')),
-      h('p', { class: 'story-sum' }, s.summary),
-      s.quote ? h('blockquote', null, '“' + s.quote + '”') : null,
-      h('div', { class: 'story-foot' },
-        s.refs.map((r) => h('a', { class: 'ref-chip', href: `#/read/${r.ch}/${r.a}` }, r.label)),
-        btn));
-    btn.addEventListener('click', () => toggleSource(card, s));
-    return card;
-  }
-
-  async function toggleSource(card, s, forceOpen) {
-    const btn = card.querySelector('.toggle-src');
-    let src = card.querySelector('.src');
-    if (src && !forceOpen) {
-      src.remove(); card.classList.remove('open');
-      btn.textContent = 'Xem nguyên văn ▾'; btn.setAttribute('aria-expanded', 'false');
-      return;
-    }
-    if (src) return;
-    src = h('div', { class: 'src text' }, h('p', { class: 'loading' }, 'Đang tải…'));
-    card.appendChild(src);
-    card.classList.add('open');
-    btn.textContent = 'Thu gọn ▴'; btn.setAttribute('aria-expanded', 'true');
+  async function fillSource(box, s) {
+    box.replaceChildren(h('p', { class: 'loading' }, 'Đang tải…'));
     const pieces = [];
     for (const r of s.refs) {
       const ch = await getChapter(r.ch);
@@ -429,7 +546,6 @@
         if (node) node.querySelector('.bai-id').textContent = r.label;
       } else {
         const k = +r.a.slice(2);
-        // show the matched block plus a little context after it
         const blocks = ch.blocks.slice(k, k + 3).filter((b) => b.t !== 'h' || b === ch.blocks[k]);
         node = h('div', { class: 'src-k' },
           h('div', { class: 'bai-head' }, h('a', { class: 'bai-id', href: `#/read/${r.ch}/${r.a}` }, r.label)),
@@ -437,7 +553,7 @@
       }
       if (node) pieces.push(node);
     }
-    src.replaceChildren(...pieces.filter(Boolean),
+    box.replaceChildren(...pieces,
       h('div', { class: 'story-foot' }, s.refs.map((r) => h('a', { class: 'chip', href: `#/read/${r.ch}/${r.a}` }, `Đọc trong sách: ${r.label} →`))));
   }
 
@@ -519,6 +635,8 @@
   document.addEventListener('keydown', (e) => {
     if (e.target.matches('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Escape') closeSheet();
+    if (!$('#sheet').hidden) return;
+    if (quizKeys) return quizKeys(e);
     if ($('#pager').hidden) return;
     if (e.key === 'ArrowLeft' && !$('#pg-prev').disabled) $('#pg-prev').click();
     if (e.key === 'ArrowRight' && !$('#pg-next').disabled) $('#pg-next').click();
