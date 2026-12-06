@@ -496,3 +496,12 @@ body.hide-zh .zh-opt, body.hide-hv .hv, body.hide-notes .note { display: none; }
 .qv { white-space: pre-line; }
 .qhv { margin-top: .4em; font-size: .85em; font-style: italic; opacity: .75; }
 .qai { margin-top: .4em; font-size: .72em; letter-spacing: .02em; opacity: .6; font-style: normal; }
+
+/* đọc tiếp riêng từng quyển */
+.continue-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0.6rem; margin-top: 1.6rem; }
+.continue-list .continue { margin: 0; padding: 0.7rem 1rem; }
+.continue-list .continue strong { font-size: 1.02rem; }
+/* quiz: số thẻ mỗi lượt + tiến độ ôn */
+.qz-size { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin: 0.8rem 0 0; font-size: 0.85rem; color: var(--mid); }
+.qz-cover { margin-left: auto; font-size: 0.8rem; color: var(--mid); }
+.deck-cov { display: block; font-family: var(--sans, inherit); font-weight: 400; font-size: 0.75rem; color: var(--mid); }
