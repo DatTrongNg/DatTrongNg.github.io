@@ -179,6 +179,7 @@
     if (b.id === 'manh-tu' && b.full) return ['14 thiên', '260 chương'];
     if (b.id === 'kinh-thi' && b.full) return ['305 bài'];
     if (b.id === 'kinh-thu' && b.full) return ['58 thiên', '417 đoạn'];
+    if (b.id === 'xuan-thu' && b.full) return ['12 công', '244 năm'];
     return [];
   }
 
@@ -222,10 +223,10 @@
         h('p', null, 'Toàn văn Đại Học, Trung Dung, Mạnh Tử và các bài dịch Kinh Thi bổ sung từ ',
           h('a', { href: 'https://vi.wikisource.org/wiki/Biên_dịch:Mạnh_Tử', target: '_blank', rel: 'noopener' }, 'Wikisource tiếng Việt'),
           ' (bản dịch cộng đồng, giấy phép CC BY-SA 4.0); nguyên văn chữ Hán từ Wikisource tiếng Trung và kho chinese-poetry. Mỗi chương đều ghi nguồn ở đầu trang.'),
-        h('p', null, h('strong', null, 'Bản dịch AI. '), 'Kinh Thư (58 thiên) có phiên âm Hán-Việt và dịch nghĩa do Claude (mô hình AI của Anthropic) dịch trực tiếp từ chữ Hán, tháng 12/2026, đánh dấu “AI dịch” ở từng đoạn. Nguyên văn theo 《尚書注疏》 trong ',
+        h('p', null, h('strong', null, 'Bản dịch AI. '), 'Kinh Thư (58 thiên) và Kinh Xuân Thu (12 công, 244 năm) có phiên âm Hán-Việt và dịch nghĩa do Claude (mô hình AI của Anthropic) dịch trực tiếp từ chữ Hán, tháng 12/2026, đánh dấu “AI dịch” ở từng đoạn. Nguyên văn theo 《尚書注疏》 và phần Kinh của 《春秋左傳注疏》 trong ',
           h('a', { href: 'https://github.com/mahavivo/13-Classics', target: '_blank', rel: 'noopener' }, '阮刻十三經注疏'),
           ' (Nguyễn Nguyên hiệu khắc, 1815; bản số hóa mahavivo/13-Classics). Bản dịch chưa qua hiệu đính của người, có thể còn sai sót; hãy đối chiếu với bản dịch đã xuất bản khi cần trích dẫn.'),
-        h('p', null, 'Còn thiếu: Xuân Thu chỉ có phần tóm lược; Kinh Thi mới có bản dịch cho một số bài; chưa có Kinh Lễ.'))
+        h('p', null, 'Còn thiếu: Xuân Thu chưa có Tả truyện (chỉ có phần Kinh); Kinh Thi mới có bản dịch cho một số bài; chưa có Kinh Lễ.'))
     );
     done();
   }
