@@ -492,3 +492,7 @@ body.hide-zh .zh-opt, body.hide-hv .hv, body.hide-notes .note { display: none; }
   .sw-card blockquote.qz-quote { font-size: 1.25rem; }
 }
 @media (prefers-reduced-motion: reduce) { .sw-card.rise, .sw-card.flip-in { animation: none; } .sw-card.sw-top { transition: none; } }
+
+.qv { white-space: pre-line; }
+.qhv { margin-top: .4em; font-size: .85em; font-style: italic; opacity: .75; }
+.qai { margin-top: .4em; font-size: .72em; letter-spacing: .02em; opacity: .6; font-style: normal; }

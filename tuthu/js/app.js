@@ -567,6 +567,12 @@
       setTimeout(() => { busy = false; then(); }, 260);
     }
 
+    function quoteBox(s, cls) {
+      return h('blockquote', cls ? { class: cls } : null,
+        h('div', { class: 'qv' }, '“' + s.quote + '”'),
+        s.quote_hv ? h('div', { class: 'qhv' }, s.quote_hv) : null,
+        s.quote_ai ? h('div', { class: 'qai' }, 'AI dịch (chưa có bản dịch gốc)') : null);
+    }
     function face(s, revealed) {
       const n = h('span', { class: 'qz-n' }, `${quiz.order.indexOf(s.id) + 1} / ${quiz.order.length}`);
       const tag = h('span', { class: 'story-cat' }, (catOf[s.cat] || {}).title || '');
@@ -574,7 +580,7 @@
         return [
           h('div', { class: 'qz-top' }, tag, n),
           h('p', { class: 'qz-ask' }, s.quote ? 'Câu này nằm trong truyện nào?' : 'Đây là truyện nào?'),
-          s.quote ? h('blockquote', { class: 'qz-quote' }, '“' + s.quote + '”') : h('p', { class: 'qz-sum' }, s.summary),
+          s.quote ? quoteBox(s, 'qz-quote') : h('p', { class: 'qz-sum' }, s.summary),
           h('p', { class: 'sw-tip' }, h('span', null, '← Vuốt trái: xem lời giải'), h('span', null, 'Vuốt phải: bỏ qua →')),
         ];
       }
@@ -591,7 +597,7 @@
         h('h3', null, s.title),
         h('div', { class: 'people' }, s.people.join(' · ')),
         h('p', { class: 'story-sum' }, s.summary),
-        s.quote ? h('blockquote', null, '“' + s.quote + '”') : null,
+        s.quote ? quoteBox(s) : null,
         h('div', { class: 'story-foot' },
           s.refs.map((r) => h('a', { class: 'ref-chip', href: `#/read/${r.ch}/${r.a}` }, r.label)), srcBtn),
         srcBox,
