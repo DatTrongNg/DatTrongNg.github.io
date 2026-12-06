@@ -180,6 +180,7 @@
     if (b.id === 'kinh-thi' && b.full) return ['305 bài'];
     if (b.id === 'kinh-thu' && b.full) return ['58 thiên', '417 đoạn'];
     if (b.id === 'xuan-thu' && b.full) return ['12 công', '244 năm'];
+    if (b.id === 'kinh-le') return ['49 thiên', b.done ? `${b.done} thiên đã dịch` : 'nguyên văn'];
     return [];
   }
 
@@ -229,7 +230,7 @@
         h('p', null, h('strong', null, 'Đối chiếu ấn bản. '), 'Chữ Hán của ba kinh trên đã được so từng chữ với các bản Tống khắc in trong 四部叢刊 (Tứ bộ tùng san), bản số hóa của ',
           h('a', { href: 'https://www.kanripo.org/', target: '_blank', rel: 'noopener' }, 'Kanripo'),
           ': 《毛詩》 Trịnh Huyền tiên (KR1c0002), 《纂圖互註尚書》 (KR1b0002) và 《春秋經傳集解》 (KR1e0002). Những chữ bản số hóa chép sai, sót đã được sửa theo bản Tống khắc, có chú thích ở từng đoạn; các khác biệt chỉ là dị thể chữ thì giữ nguyên.'),
-        h('p', null, 'Còn thiếu: Xuân Thu chưa có Tả truyện (chỉ có phần Kinh); chưa có Kinh Lễ.'))
+        h('p', null, 'Còn thiếu: Xuân Thu chưa có Tả truyện (chỉ có phần Kinh); Kinh Lễ đang được dịch dần (đã có nguyên văn đủ 49 thiên).'))
     );
     done();
   }
