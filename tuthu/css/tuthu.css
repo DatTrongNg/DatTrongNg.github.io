@@ -435,3 +435,60 @@ body.hide-zh .zh-opt, body.hide-hv .hv, body.hide-notes .note { display: none; }
 
 .ai-badge { font-size: 0.66rem; font-weight: 600; letter-spacing: 0.02em; padding: 0.05rem 0.45rem; border-radius: 999px; background: #eef0fb; color: #4a54a8; border: 1px solid #d6daf3; cursor: help; }
 .badge.ai { background: #eef0fb; color: #4a54a8; border-color: #d6daf3; }
+
+/* ── quiz: deck list + swipe cards */
+.decks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.8rem; margin-top: 1.4rem; }
+.deck {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 0.9rem; align-items: center;
+  padding: 1rem 1.1rem; background: var(--paper); border: 1px solid var(--border); border-radius: 14px; text-decoration: none; color: inherit;
+  box-shadow: 0 4px 14px rgba(26,26,26,0.04); transition: border-color .15s, transform .15s;
+}
+.deck:hover { border-color: var(--green); transform: translateY(-1px); }
+.deck-zh { grid-row: 1 / 3; font-family: var(--serif); font-size: 1.6rem; color: var(--gold); min-width: 2.4em; text-align: center; }
+.deck-t { font-family: var(--serif); font-weight: 700; font-size: 1.1rem; color: var(--green-dark); }
+.deck-n { font-size: 0.8rem; color: var(--mid); }
+.sw-stage { position: relative; max-width: 560px; margin: 0 auto; min-height: 380px; }
+.sw-card {
+  position: relative; background: var(--paper); border: 1px solid var(--border); border-radius: 18px;
+  padding: 1.4rem 1.5rem 1.2rem; box-shadow: 0 12px 32px rgba(26,26,26,0.08);
+  min-height: 380px; display: flex; flex-direction: column;
+  touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab;
+}
+.sw-card.back { border-color: #cfe5dc; user-select: text; -webkit-user-select: text; }
+.sw-card.dragging { cursor: grabbing; transition: none !important; }
+.sw-card.sw-top { z-index: 2; transition: transform .25s cubic-bezier(.2,.7,.2,1); }
+.sw-card.under { position: absolute; inset: 0; z-index: 1; transform: translateY(10px) scale(0.96); opacity: 0.6; pointer-events: none; overflow: hidden; }
+.sw-card.rise { animation: sw-rise .22s ease-out; }
+.sw-card.flip-in { animation: sw-flip .35s ease-out; }
+@keyframes sw-rise { from { transform: translateY(10px) scale(0.96); opacity: .6; } to { transform: none; opacity: 1; } }
+@keyframes sw-flip { from { transform: perspective(1200px) rotateY(-75deg); opacity: .3; } to { transform: none; opacity: 1; } }
+.sw-stamp {
+  position: absolute; top: 1.1rem; padding: 0.25rem 0.7rem; border: 2px solid; border-radius: 8px;
+  font-weight: 700; font-size: 0.95rem; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0; pointer-events: none; background: var(--paper);
+}
+.sw-stamp.l { right: 1.1rem; color: var(--green); transform: rotate(8deg); }
+.sw-stamp.r { left: 1.1rem; color: var(--gold); transform: rotate(-8deg); }
+.sw-tip { margin-top: auto; padding-top: 1rem; display: flex; justify-content: space-between; gap: 0.6rem; font-size: 0.76rem; color: var(--light); }
+.sw-tip.one { justify-content: center; }
+.sw-card h3 { font-family: var(--serif); font-size: 1.7rem; line-height: 1.2; margin-bottom: 0.3rem; }
+.sw-card blockquote { font-family: var(--serif); font-style: italic; color: var(--green-dark); margin: 0.6rem 0; padding-left: 0.8rem; border-left: 3px solid var(--gold); }
+.sw-card blockquote.qz-quote { font-size: 1.45rem; line-height: 1.35; margin: 0.6rem 0 1rem; }
+.sw-card .src { font-size: 15.5px; user-select: text; }
+.sw-btns { max-width: 560px; margin: 1rem auto 0; display: flex; gap: 0.6rem; }
+.sw-btn {
+  flex: 1; padding: 0.75rem 1rem; border-radius: 999px; border: 1px solid var(--border); background: var(--paper);
+  font: inherit; font-weight: 500; cursor: pointer;
+}
+.sw-btn.ans { color: var(--green); border-color: #9fd0bf; }
+.sw-btn.ans:hover { background: var(--green-muted); }
+.sw-btn.skip { color: var(--gold); border-color: #e3cf9f; }
+.sw-btn.skip:hover { background: #fbf4e3; }
+.sw-btn.next { background: var(--green); border-color: var(--green); color: #fff; }
+.sw-end { align-items: flex-start; justify-content: center; text-align: left; cursor: default; }
+.sw-end-btns { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+@media (max-width: 600px) {
+  .sw-card { padding: 1.1rem 1.1rem 1rem; min-height: 340px; }
+  .sw-stage { min-height: 340px; }
+  .sw-card blockquote.qz-quote { font-size: 1.25rem; }
+}
+@media (prefers-reduced-motion: reduce) { .sw-card.rise, .sw-card.flip-in { animation: none; } .sw-card.sw-top { transition: none; } }

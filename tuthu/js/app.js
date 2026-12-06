@@ -495,80 +495,88 @@
     done(multi ? `${meta.title} · ${book.title}` : book.title);
   }
 
-  // ───────────────────────── quiz cards
-  const quiz = { key: null, order: [], pos: 0, opts: {}, ans: {}, flipped: false };
+  // ───────────────────────── quiz cards: one deck per book, swipe left = answer, swipe right = skip
+  const quiz = { key: null, order: [], pos: 0, seen: {}, revealed: false, hist: [] };
 
   function shuffle(a) {
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
   }
 
-  function buildDeck(S, cat, doShuffle) {
-    const list = S.stories.filter((s) => !cat || s.cat === cat);
-    quiz.key = cat || '';
-    quiz.order = list.map((s) => s.id);
-    if (doShuffle) shuffle(quiz.order);
-    quiz.pos = 0; quiz.ans = {}; quiz.opts = {}; quiz.flipped = false;
-    for (const s of list) {
-      const same = shuffle(S.stories.filter((x) => x.id !== s.id && x.cat === s.cat));
-      const other = shuffle(S.stories.filter((x) => x.id !== s.id && x.cat !== s.cat));
-      quiz.opts[s.id] = shuffle([s, ...same.concat(other).slice(0, 3)].map((x) => x.id));
-    }
+  function buildDeck(S, key, ids) {
+    quiz.key = key;
+    quiz.order = shuffle(ids || S.stories.filter((s) => key === 'all' || s.book === key).map((s) => s.id));
+    quiz.pos = 0; quiz.seen = {}; quiz.revealed = false; quiz.hist = [];
   }
 
-  async function renderQuiz(catId, openId) {
+  async function renderQuiz(bookId, openId) {
     setTab('stories');
     view.classList.add('wide');
     setView(h('p', { class: 'loading' }, 'Đang tải…'));
     const S = await stories();
     const byId = Object.fromEntries(S.stories.map((s) => [s.id, s]));
     const catOf = Object.fromEntries(S.categories.map((c) => [c.id, c]));
-    let cur = catOf[catId] ? catId : null;
-    if (openId && byId[openId] && cur && byId[openId].cat !== cur) cur = null;
-    if (quiz.key !== (cur || '')) buildDeck(S, cur, false);
-    if (openId && quiz.order.includes(openId)) { quiz.pos = quiz.order.indexOf(openId); quiz.flipped = true; }
+    const decks = S.books.map((b) => Object.assign({ n: S.stories.filter((s) => s.book === b.id).length }, b)).filter((b) => b.n);
+    if (openId && byId[openId]) bookId = byId[openId].book;
+    const deck = bookId === 'all' ? { id: 'all', title: 'Tất cả các sách', zh: '' } : decks.find((b) => b.id === bookId);
+    if (!deck) return renderDecks(S, decks);
 
-    const stage = h('div', { class: 'qz-stage' });
-    const dots = h('div', { class: 'qz-dots', 'aria-label': 'Tất cả thẻ' });
-    const score = h('span', { class: 'qz-score' });
-    const counter = h('span', { class: 'qz-count' });
+    if (quiz.key !== deck.id) buildDeck(S, deck.id);
+    if (openId && quiz.order.includes(openId)) {
+      quiz.pos = quiz.order.indexOf(openId); quiz.revealed = true;
+    }
+
+    const stage = h('div', { class: 'sw-stage' });
     const bar = h('div', { class: 'qz-bar' }, h('span'));
-    const prevBtn = h('button', { class: 'pg-btn', onclick: () => go(-1) }, h('span', { 'aria-hidden': 'true' }, '←'), h('span', { class: 'pg-label' }, 'Thẻ trước'));
-    const nextBtn = h('button', { class: 'pg-btn pg-next', onclick: () => go(1) }, h('span', { class: 'pg-label' }, 'Thẻ sau'), h('span', { 'aria-hidden': 'true' }, '→'));
+    const counter = h('span', { class: 'qz-count' });
+    const undoBtn = h('button', { class: 'chip', onclick: () => undo() }, '↶ Quay lại');
+    const btns = h('div', { class: 'sw-btns' });
+    let busy = false;
 
-    function go(d) {
-      const n = quiz.pos + d;
-      if (n < 0 || n >= quiz.order.length) return;
-      quiz.pos = n; quiz.flipped = !!quiz.ans[quiz.order[n]];
-      draw(true);
+    function record(id, how) {
+      quiz.hist.push({ pos: quiz.pos, revealed: quiz.revealed, id, prev: quiz.seen[id] });
+      if (how) quiz.seen[id] = how;
+    }
+    function undo() {
+      const last = quiz.hist.pop();
+      if (!last) return;
+      quiz.pos = last.pos; quiz.revealed = last.revealed;
+      if (last.prev) quiz.seen[last.id] = last.prev; else delete quiz.seen[last.id];
+      draw();
+    }
+    // dir: -1 = left (answer / next), +1 = right (skip / next)
+    function act(dir) {
+      if (busy || quiz.pos >= quiz.order.length) return;
+      const id = quiz.order[quiz.pos];
+      if (!quiz.revealed && dir < 0) {
+        record(id, 'ans');
+        fling(-1, () => { quiz.revealed = true; draw('flip'); });
+      } else {
+        record(id, quiz.revealed ? null : 'skip');
+        fling(dir, () => { quiz.pos++; quiz.revealed = false; draw(); });
+      }
+    }
+    function fling(dir, then) {
+      const card = stage.querySelector('.sw-card.sw-top');
+      if (!card || matchMedia('(prefers-reduced-motion: reduce)').matches) return then();
+      busy = true;
+      card.style.transition = 'transform .28s ease-in, opacity .28s ease-in';
+      card.style.transform = `translateX(${dir * (window.innerWidth * 0.9 + 120)}px) rotate(${dir * 18}deg)`;
+      card.style.opacity = '0';
+      setTimeout(() => { busy = false; then(); }, 260);
     }
 
-    function choose(id, pick) {
-      if (quiz.ans[id]) return;
-      quiz.ans[id] = { pick, ok: pick === id };
-      draw(false);
-      setTimeout(() => { quiz.flipped = true; draw(false); }, 650);
-    }
-
-    function front(s) {
-      const a = quiz.ans[s.id];
-      const hint = h('p', { class: 'qz-hint', hidden: true }, 'Nhân vật: ' + s.people.join(', '));
-      return h('div', { class: 'qz-face qz-front' },
-        h('div', { class: 'qz-top' }, h('span', { class: 'story-cat' }, catOf[s.cat].title), h('span', { class: 'qz-n' }, `#${quiz.pos + 1}`)),
-        h('p', { class: 'qz-ask' }, s.quote ? 'Câu nói này nằm trong truyện nào?' : 'Đây là truyện nào?'),
-        s.quote ? h('blockquote', { class: 'qz-quote' }, '“' + s.quote + '”') : h('p', { class: 'qz-sum' }, s.summary),
-        h('div', { class: 'qz-opts' }, quiz.opts[s.id].map((oid, k) => h('button', {
-          class: 'qz-opt' + (a ? (oid === s.id ? ' right' : oid === a.pick ? ' wrong' : ' dim') : ''),
-          disabled: !!a, onclick: () => choose(s.id, oid),
-        }, h('span', { class: 'qz-key' }, 'ABCD'[k]), byId[oid].title))),
-        h('div', { class: 'qz-actions' },
-          h('button', { class: 'chip', onclick: () => { hint.hidden = false; } }, 'Gợi ý'),
-          h('button', { class: 'chip', onclick: () => { quiz.flipped = true; draw(false); } }, 'Lật thẻ ↻')),
-        hint);
-    }
-
-    function back(s) {
-      const a = quiz.ans[s.id];
+    function face(s, revealed) {
+      const n = h('span', { class: 'qz-n' }, `${quiz.order.indexOf(s.id) + 1} / ${quiz.order.length}`);
+      const tag = h('span', { class: 'story-cat' }, (catOf[s.cat] || {}).title || '');
+      if (!revealed) {
+        return [
+          h('div', { class: 'qz-top' }, tag, n),
+          h('p', { class: 'qz-ask' }, s.quote ? 'Câu này nằm trong truyện nào?' : 'Đây là truyện nào?'),
+          s.quote ? h('blockquote', { class: 'qz-quote' }, '“' + s.quote + '”') : h('p', { class: 'qz-sum' }, s.summary),
+          h('p', { class: 'sw-tip' }, h('span', null, '← Vuốt trái: xem lời giải'), h('span', null, 'Vuốt phải: bỏ qua →')),
+        ];
+      }
       const srcBox = h('div', { class: 'src text', hidden: true });
       const srcBtn = h('button', { class: 'toggle-src' }, 'Xem nguyên văn ▾');
       srcBtn.addEventListener('click', async () => {
@@ -576,76 +584,131 @@
         srcBox.hidden = false; srcBtn.textContent = 'Thu gọn ▴';
         if (!srcBox.childElementCount) await fillSource(srcBox, s);
       });
-      return h('div', { class: 'qz-face qz-back' },
-        h('div', { class: 'qz-top' }, h('span', { class: 'story-cat' }, catOf[s.cat].title),
-          a ? h('span', { class: 'qz-verdict ' + (a.ok ? 'ok' : 'no') }, a.ok ? '✓ Chính xác' : '✗ Chưa đúng') : h('span', { class: 'qz-n' }, `#${quiz.pos + 1}`)),
+      return [
+        h('div', { class: 'qz-top' }, tag, n),
+        h('p', { class: 'qz-ask' }, 'Lời giải'),
         h('h3', null, s.title),
         h('div', { class: 'people' }, s.people.join(' · ')),
         h('p', { class: 'story-sum' }, s.summary),
         s.quote ? h('blockquote', null, '“' + s.quote + '”') : null,
         h('div', { class: 'story-foot' },
-          s.refs.map((r) => h('a', { class: 'ref-chip', href: `#/read/${r.ch}/${r.a}` }, r.label)),
-          srcBtn),
+          s.refs.map((r) => h('a', { class: 'ref-chip', href: `#/read/${r.ch}/${r.a}` }, r.label)), srcBtn),
         srcBox,
-        h('div', { class: 'qz-actions' },
-          h('button', { class: 'chip', onclick: () => { quiz.flipped = false; draw(false); } }, '↻ Mặt trước'),
-          quiz.pos < quiz.order.length - 1 ? h('button', { class: 'chip on', onclick: () => go(1) }, 'Thẻ tiếp →') : null));
+        h('p', { class: 'sw-tip one' }, 'Vuốt sang bên nào cũng được để qua thẻ tiếp'),
+      ];
     }
 
-    function draw(scroll) {
+    function attachSwipe(card) {
+      let x0 = 0, y0 = 0, dx = 0, drag = false, pid = null, t0 = 0;
+      const stampL = card.querySelector('.sw-stamp.l'), stampR = card.querySelector('.sw-stamp.r');
+      card.addEventListener('pointerdown', (e) => {
+        if (busy || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        pid = e.pointerId; x0 = e.clientX; y0 = e.clientY; dx = 0; drag = false; t0 = Date.now();
+      });
+      card.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== pid) return;
+        const mx = e.clientX - x0, my = e.clientY - y0;
+        if (!drag) {
+          if (Math.abs(mx) < 10 || Math.abs(mx) < Math.abs(my) * 1.2) { if (Math.abs(my) > 12) pid = null; return; }
+          drag = true; card.setPointerCapture(pid); card.classList.add('dragging');
+        }
+        dx = mx;
+        card.style.transform = `translateX(${dx}px) rotate(${dx / 22}deg)`;
+        const k = Math.min(1, Math.abs(dx) / 110);
+        stampL.style.opacity = dx < 0 ? k : 0;
+        stampR.style.opacity = dx > 0 ? k : 0;
+      });
+      const end = (e) => {
+        if (e.pointerId !== pid) return;
+        pid = null;
+        if (!drag) return;
+        card.classList.remove('dragging');
+        const fast = Math.abs(dx) > 40 && Math.abs(dx) / Math.max(1, Date.now() - t0) > 0.6;
+        if (Math.abs(dx) > Math.min(120, card.offsetWidth * 0.28) || fast) act(dx < 0 ? -1 : 1);
+        else { card.style.transform = ''; stampL.style.opacity = stampR.style.opacity = 0; }
+      };
+      card.addEventListener('pointerup', end);
+      card.addEventListener('pointercancel', end);
+      // a drag must not end in a click on a link inside the card
+      card.addEventListener('click', (e) => { if (drag) { e.preventDefault(); e.stopPropagation(); drag = false; } }, true);
+    }
+
+    function finished() {
+      const ids = Object.keys(quiz.seen);
+      const skipped = quiz.order.filter((id) => quiz.seen[id] === 'skip');
+      const ans = ids.length - skipped.length;
+      return h('div', { class: 'sw-card sw-top sw-end' },
+        h('p', { class: 'qz-ask' }, 'Hết bộ thẻ'),
+        h('h3', null, deck.title),
+        h('p', { class: 'story-sum' }, `Đã xem lời giải ${ans} thẻ, bỏ qua ${skipped.length} thẻ.`),
+        h('div', { class: 'sw-end-btns' },
+          skipped.length ? h('button', { class: 'chip on', onclick: () => { buildDeck(S, deck.id, skipped); draw(); } }, `Ôn lại ${skipped.length} thẻ đã bỏ qua`) : null,
+          h('button', { class: 'chip', onclick: () => { buildDeck(S, deck.id); draw(); } }, '⤨ Trộn và chơi lại'),
+          h('a', { class: 'chip', href: '#/quiz' }, 'Chọn bộ khác')));
+    }
+
+    function draw(anim) {
+      const done_ = quiz.pos >= quiz.order.length;
+      counter.textContent = done_ ? `${quiz.order.length} / ${quiz.order.length}` : `Thẻ ${quiz.pos + 1} / ${quiz.order.length}`;
+      bar.firstChild.style.width = (100 * Math.min(quiz.pos, quiz.order.length) / quiz.order.length) + '%';
+      undoBtn.disabled = !quiz.hist.length;
+      if (done_) {
+        stage.replaceChildren(finished());
+        btns.replaceChildren();
+        history.replaceState(null, '', `#/quiz/${deck.id}`);
+        return;
+      }
       const s = byId[quiz.order[quiz.pos]];
-      const card = h('article', { class: 'qz-card' + (quiz.flipped ? ' flipped' : ''), id: 's-' + s.id },
-        h('div', { class: 'qz-inner' }, front(s), back(s)));
-      stage.replaceChildren(card);
-      const done_ = Object.values(quiz.ans);
-      const right = done_.filter((x) => x.ok).length;
-      score.textContent = done_.length ? `Đúng ${right} / ${done_.length}` : 'Chưa trả lời thẻ nào';
-      counter.textContent = `${quiz.pos + 1} / ${quiz.order.length}`;
-      bar.firstChild.style.width = (100 * done_.length / quiz.order.length) + '%';
-      prevBtn.disabled = quiz.pos === 0;
-      nextBtn.disabled = quiz.pos === quiz.order.length - 1;
-      dots.replaceChildren(...quiz.order.map((id, k) => {
-        const a = quiz.ans[id];
-        return h('button', {
-          class: 'qz-dot' + (k === quiz.pos ? ' cur' : '') + (a ? (a.ok ? ' ok' : ' no') : ''),
-          title: a ? byId[id].title : `Thẻ ${k + 1}`, 'aria-label': `Thẻ ${k + 1}`,
-          onclick: () => { quiz.pos = k; quiz.flipped = !!quiz.ans[id]; draw(true); },
-        }, String(k + 1));
-      }));
-      history.replaceState(null, '', cur ? `#/quiz/${cur}` : '#/quiz');
-      if (scroll) stage.scrollIntoView({ block: 'nearest' });
+      const nxt = quiz.order[quiz.pos + 1] && byId[quiz.order[quiz.pos + 1]];
+      const top = h('article', { class: 'sw-card sw-top' + (quiz.revealed ? ' back' : '') + (anim === 'flip' ? ' flip-in' : ' rise'), id: 's-' + s.id },
+        h('span', { class: 'sw-stamp l', 'aria-hidden': 'true' }, quiz.revealed ? 'Thẻ tiếp' : 'Lời giải'),
+        h('span', { class: 'sw-stamp r', 'aria-hidden': 'true' }, quiz.revealed ? 'Thẻ tiếp' : 'Bỏ qua'),
+        face(s, quiz.revealed));
+      stage.replaceChildren(
+        nxt ? h('div', { class: 'sw-card under', 'aria-hidden': 'true' }, face(nxt, false)) : null,
+        top);
+      attachSwipe(top);
+      btns.replaceChildren(...(quiz.revealed
+        ? [h('button', { class: 'sw-btn next', onclick: () => act(1) }, 'Thẻ tiếp →')]
+        : [h('button', { class: 'sw-btn ans', onclick: () => act(-1) }, '← Xem lời giải'),
+          h('button', { class: 'sw-btn skip', onclick: () => act(1) }, 'Bỏ qua →')]));
+      history.replaceState(null, '', `#/quiz/${deck.id}`);
     }
 
     quizKeys = (e) => {
-      const s = quiz.order[quiz.pos];
-      if (e.key === 'ArrowLeft') go(-1);
-      else if (e.key === 'ArrowRight') go(1);
-      else if (e.key === ' ' || e.key === 'Enter') { if (e.target.closest && e.target.closest('button,a')) return; e.preventDefault(); quiz.flipped = !quiz.flipped; draw(false); }
-      else if (!quiz.flipped && /^[1-4a-dA-D]$/.test(e.key)) {
-        const k = /\d/.test(e.key) ? +e.key - 1 : 'abcd'.indexOf(e.key.toLowerCase());
-        const oid = quiz.opts[s][k];
-        if (oid) choose(s, oid);
-      }
+      if (e.target.closest && e.target.closest('input,textarea')) return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); act(-1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); act(1); }
+      else if (e.key === 'Backspace' || e.key === 'z') { e.preventDefault(); undo(); }
     };
 
     setView(
-      h('div', { class: 'eyebrow' }, `${S.stories.length} thẻ · truyện & điển tích`),
-      h('h1', { class: 'page-title' }, 'Quiz card', h('span', { class: 'zh' }, '問答')),
-      h('p', { class: 'lede' }, 'Mỗi thẻ là một truyện ngắn hoặc điển tích trong sách. Đọc câu hỏi, chọn đáp án, thẻ sẽ lật ra phần tóm tắt và nguồn dẫn đến đúng bài. Phím tắt: 1–4 chọn, Space lật thẻ, ← → chuyển thẻ.'),
-      h('div', { class: 'filters' },
-        h('a', { class: 'chip' + (cur ? '' : ' on'), href: '#/quiz' }, `Tất cả · ${S.stories.length}`),
-        S.categories.map((c) => h('a', { class: 'chip' + (cur === c.id ? ' on' : ''), href: `#/quiz/${c.id}` },
-          `${c.title} · ${S.stories.filter((s) => s.cat === c.id).length}`))),
-      h('div', { class: 'qz-tools' }, score,
-        h('span', { class: 'qz-tool-btns' },
-          h('button', { class: 'chip', onclick: () => { buildDeck(S, cur, true); draw(true); } }, '⤨ Trộn thẻ'),
-          h('button', { class: 'chip', onclick: () => { buildDeck(S, cur, false); draw(true); } }, '↺ Làm lại'))),
+      h('div', { class: 'eyebrow' }, h('a', { href: '#/quiz' }, 'Quiz card'), ` · ${quiz.order.length} thẻ`),
+      h('h1', { class: 'page-title' }, deck.title, deck.zh ? h('span', { class: 'zh' }, deck.zh) : null),
+      h('p', { class: 'lede' }, 'Vuốt trái để xem lời giải, vuốt phải để bỏ qua. Trên máy tính dùng phím ← →, Backspace để quay lại thẻ trước.'),
+      h('div', { class: 'qz-tools' }, counter,
+        h('span', { class: 'qz-tool-btns' }, undoBtn,
+          h('button', { class: 'chip', onclick: () => { buildDeck(S, deck.id); draw(); } }, '⤨ Trộn lại'))),
       bar,
       stage,
-      h('div', { class: 'qz-nav' }, prevBtn, counter, nextBtn),
-      dots);
-    draw(false);
-    if (openId) stage.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
+      btns);
+    draw();
+    window.scrollTo(0, 0);
+    done('Quiz card · ' + deck.title);
+  }
+
+  function renderDecks(S, decks) {
+    const row = (b) => h('a', { class: 'deck', href: `#/quiz/${b.id}` },
+      h('span', { class: 'deck-zh' }, b.zh || '✦'),
+      h('span', { class: 'deck-t' }, b.title),
+      h('span', { class: 'deck-n' }, `${b.n} thẻ`));
+    setView(
+      h('div', { class: 'eyebrow' }, `${S.stories.length} thẻ · truyện & điển tích`),
+      h('h1', { class: 'page-title' }, 'Quiz card', h('span', { class: 'zh' }, '問答')),
+      h('p', { class: 'lede' }, 'Mỗi thẻ là một truyện ngắn, điển tích hay câu nói nổi tiếng trong sách. Chọn một bộ, rồi vuốt trái để xem lời giải, vuốt phải để bỏ qua.'),
+      h('div', { class: 'decks' }, decks.map(row),
+        row({ id: 'all', title: 'Trộn tất cả', zh: '', n: S.stories.length })));
+    window.scrollTo(0, 0);
     done('Quiz card');
   }
 
