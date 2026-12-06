@@ -432,3 +432,6 @@ body.hide-zh .zh-opt, body.hide-hv .hv, body.hide-notes .note { display: none; }
   .qz-quote { font-size: 1.3rem; }
 }
 @media (prefers-reduced-motion: reduce) { .qz-inner { transition: none; } }
+
+.ai-badge { font-size: 0.66rem; font-weight: 600; letter-spacing: 0.02em; padding: 0.05rem 0.45rem; border-radius: 999px; background: #eef0fb; color: #4a54a8; border: 1px solid #d6daf3; cursor: help; }
+.badge.ai { background: #eef0fb; color: #4a54a8; border-color: #d6daf3; }

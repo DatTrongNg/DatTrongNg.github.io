@@ -178,6 +178,7 @@
     if (b.id === 'dai-hoc') return ['11 đoạn'];
     if (b.id === 'manh-tu' && b.full) return ['14 thiên', '260 chương'];
     if (b.id === 'kinh-thi' && b.full) return ['305 bài'];
+    if (b.id === 'kinh-thu' && b.full) return ['58 thiên', '417 đoạn'];
     return [];
   }
 
@@ -210,7 +211,8 @@
             })(),
             h('div', { class: 'book-meta' },
               bookMeta(b).map((m) => h('span', { class: 'badge green' }, m)),
-              !b.full && PARTIAL.has(b.id) ? h('span', { class: 'badge' }, 'Tóm lược') : null))
+              !b.full && PARTIAL.has(b.id) ? h('span', { class: 'badge' }, 'Tóm lược') : null,
+              b.ai ? h('span', { class: 'badge ai' }, 'AI dịch') : null))
         )),
       ]).flat(),
       h('div', { class: 'note-box' },
@@ -220,7 +222,10 @@
         h('p', null, 'Toàn văn Đại Học, Trung Dung, Mạnh Tử và các bài dịch Kinh Thi bổ sung từ ',
           h('a', { href: 'https://vi.wikisource.org/wiki/Biên_dịch:Mạnh_Tử', target: '_blank', rel: 'noopener' }, 'Wikisource tiếng Việt'),
           ' (bản dịch cộng đồng, giấy phép CC BY-SA 4.0); nguyên văn chữ Hán từ Wikisource tiếng Trung và kho chinese-poetry. Mỗi chương đều ghi nguồn ở đầu trang.'),
-        h('p', null, 'Còn thiếu: Kinh Thư và Xuân Thu chỉ có phần tóm lược; Kinh Thi mới có bản dịch cho một số bài; chưa có Kinh Lễ.'))
+        h('p', null, h('strong', null, 'Bản dịch AI. '), 'Kinh Thư (58 thiên) có phiên âm Hán-Việt và dịch nghĩa do Claude (mô hình AI của Anthropic) dịch trực tiếp từ chữ Hán, tháng 12/2026, đánh dấu “AI dịch” ở từng đoạn. Nguyên văn theo 《尚書注疏》 trong ',
+          h('a', { href: 'https://github.com/mahavivo/13-Classics', target: '_blank', rel: 'noopener' }, '阮刻十三經注疏'),
+          ' (Nguyễn Nguyên hiệu khắc, 1815; bản số hóa mahavivo/13-Classics). Bản dịch chưa qua hiệu đính của người, có thể còn sai sót; hãy đối chiếu với bản dịch đã xuất bản khi cần trích dẫn.'),
+        h('p', null, 'Còn thiếu: Xuân Thu chỉ có phần tóm lược; Kinh Thi mới có bản dịch cho một số bài; chưa có Kinh Lễ.'))
     );
     done();
   }
@@ -291,6 +296,7 @@
       h('div', { class: 'bai-head' },
         h('a', { class: 'bai-id', href: `#/read/${ch.id}/${anchor}`, title: 'Liên kết tới bài này' }, b.id),
         b.title ? h('span', { class: 'bai-title' }, b.title, b.zhTitle ? h('span', { class: 'bai-zh', lang: 'zh-Hant' }, ' ' + b.zhTitle) : null) : null,
+        b.ai ? h('span', { class: 'ai-badge', title: 'Phiên âm và dịch nghĩa do AI (Claude) dịch từ chữ Hán; chưa qua hiệu đính' }, 'AI dịch') : null,
         opts.noId ? null : markBtn(ch.id, anchor),
         opts.noStory ? null : linked.map((s) => h('a', { class: 'story-link', href: `#/story/${s.id}` }, '✦ ' + s.title))),
       b.parts.length > 1 ? b.parts.map((p) => h('div', { class: 'part' }, renderPart(p))) : renderPart(b.parts[0]));
