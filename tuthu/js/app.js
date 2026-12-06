@@ -220,7 +220,7 @@
       h('div', { class: 'note-box' },
         h('p', null, h('strong', null, 'Nguồn. '), 'Luận Ngữ (Phùng Hoài Ngọc biên dịch) và Kinh Dịch (bản Nguyễn Hiến Lê) cùng các phần giới thiệu lấy từ tệp PDF “Tứ Thư Ngũ Kinh” (',
           h('a', { href: 'https://vietnamclassical.wordpress.com/wp-content/uploads/2010/12/tu-thu-ngu-kinh.pdf', target: '_blank', rel: 'noopener' }, 'vietnamclassical.wordpress.com'),
-          '). Phần Luận Ngữ đã được đối chiếu với nguyên văn chuẩn: 512 bài khớp đúng 20 thiên.'),
+          '). Chữ Hán của Luận Ngữ (512 bài, 20 thiên) nay lấy theo chính văn 《論語注疏》 bản Nguyễn khắc, đối chiếu bản 四部叢刊, vì chữ Hán trong bản sách gốc bị chuyển máy từ giản thể nên sai nhiều chữ; bài nào sửa đều ghi chữ Hán gốc, chữ sửa và lý do. Chỗ bản dịch gốc chưa sát có ghi chú hiệu đính (bản dịch gốc vẫn giữ nguyên).'),
         h('p', null, 'Toàn văn Đại Học, Trung Dung, Mạnh Tử và các bài dịch Kinh Thi bổ sung từ ',
           h('a', { href: 'https://vi.wikisource.org/wiki/Biên_dịch:Mạnh_Tử', target: '_blank', rel: 'noopener' }, 'Wikisource tiếng Việt'),
           ' (bản dịch cộng đồng, giấy phép CC BY-SA 4.0); nguyên văn chữ Hán từ Wikisource tiếng Trung và kho chinese-poetry. Mỗi chương đều ghi nguồn ở đầu trang.'),
