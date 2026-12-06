@@ -579,7 +579,7 @@
       if (!revealed) {
         return [
           h('div', { class: 'qz-top' }, tag, n),
-          h('p', { class: 'qz-ask' }, s.quote ? 'Câu này nằm trong truyện nào?' : 'Đây là truyện nào?'),
+          h('p', { class: 'qz-ask' }, s.unit ? 'Câu này ở thiên (chương, quẻ) nào?' : s.quote ? 'Câu này nằm trong truyện nào?' : 'Đây là truyện nào?'),
           s.quote ? quoteBox(s, 'qz-quote') : h('p', { class: 'qz-sum' }, s.summary),
           h('p', { class: 'sw-tip' }, h('span', null, '← Vuốt trái: xem lời giải'), h('span', null, 'Vuốt phải: bỏ qua →')),
         ];
@@ -712,7 +712,7 @@
     setView(
       h('div', { class: 'eyebrow' }, `${S.stories.length} thẻ · truyện & điển tích`),
       h('h1', { class: 'page-title' }, 'Quiz card', h('span', { class: 'zh' }, '問答')),
-      h('p', { class: 'lede' }, 'Mỗi thẻ là một truyện ngắn, điển tích hay câu nói nổi tiếng trong sách. Chọn một bộ, rồi vuốt trái để xem lời giải, vuốt phải để bỏ qua.'),
+      h('p', { class: 'lede' }, 'Mỗi thẻ là một truyện ngắn, điển tích, câu nói nổi tiếng, hoặc câu tiêu biểu của một thiên (mỗi thiên, chương, quẻ đã có bản dịch đều có ít nhất một thẻ). Câu trích lấy nguyên văn bản dịch trên trang. Chọn một bộ, rồi vuốt trái để xem lời giải, vuốt phải để bỏ qua.'),
       h('div', { class: 'decks' }, decks.map(row),
         row({ id: 'all', title: 'Trộn tất cả', zh: '', n: S.stories.length })));
     window.scrollTo(0, 0);
