@@ -3,7 +3,7 @@
   'use strict';
   const T = window.TuVi;
   const $ = (s, el = document) => el.querySelector(s);
-  const VER = '1';
+  const VER = '2';
 
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);
@@ -368,6 +368,76 @@
     input.focus();
   }
 
+
+  /* ---------- sách ---------- */
+  async function renderBooks() {
+    setTab('books'); setPager(null);
+    const books = await load('books/books.json');
+    setView(
+      h('div', { class: 'eyebrow' }, 'Thư viện'),
+      h('h1', { class: 'page-title' }, 'Sách cổ', h('span', { class: 'zh' }, '古籍')),
+      h('p', { class: 'lede' }, 'Nguyên văn chữ Hán theo bản Wikisource, kèm phiên âm Hán Việt tự động và bản dịch tiếng Việt do AI dịch. Bản dịch đang được làm dần; chương nào chưa dịch thì chỉ có nguyên văn và phiên âm.'),
+      h('div', { class: 'callout' }, h('span', { class: 'callout-k' }, 'Lưu ý'),
+        h('div', null, 'Phiên âm được tạo tự động nên có thể sai ở chữ đa âm. Bản dịch là bản dịch máy, chưa qua người hiệu đính; khi cần trích dẫn nên đối chiếu nguyên văn. Các sách tiếng Việt còn bản quyền không được đưa lên đây.')),
+      ...books.map(b => h('a', { class: 'tv-card', href: `#/sach/${b.id}`, style: 'margin-top:1rem' },
+        h('div', { class: 'tv-card-t' }, b.title, ' ', h('span', { class: 'zh', style: 'font-family:var(--zh);color:var(--gold);font-size:.8em' }, b.zh)),
+        h('div', { class: 'tv-card-d' }, b.desc),
+        h('div', { class: 'tv-card-d', style: 'margin-top:.4rem' }, `${b.chapters.length} chương · đã dịch ${b.done}/${b.total} đoạn`))));
+  }
+  async function renderBook(id) {
+    setTab('books'); setPager(null);
+    const books = await load('books/books.json');
+    const b = books.find(x => x.id === id); if (!b) return renderBooks();
+    let lastQ = null;
+    const list = [];
+    b.chapters.forEach((c, i) => {
+      if (c.quyen !== lastQ) { list.push(h('h2', { class: 'section-title' }, c.quyen)); lastQ = c.quyen; }
+      const st = c.done >= c.n ? 'Đã dịch' : c.done ? `Dịch ${c.done}/${c.n}` : 'Chưa dịch';
+      list.push(h('a', { class: 'tv-card', href: `#/read/${b.id}/${c.id}`, style: 'margin-top:.5rem;display:flex;justify-content:space-between;gap:1rem;align-items:baseline' },
+        h('span', null, h('span', { class: 'tv-card-t', style: 'font-size:1.1rem' }, c.title), ' ', h('span', { style: 'font-family:var(--zh);color:var(--gold);font-size:.85rem' }, c.zh)),
+        h('span', { class: 'tv-card-d', style: 'white-space:nowrap' }, st)));
+    });
+    setView(h('div', { class: 'crumbs' }, h('a', { href: '#/sach' }, 'Sách cổ')),
+      h('h1', { class: 'page-title' }, b.title, h('span', { class: 'zh' }, b.zh)),
+      h('p', { class: 'lede' }, b.desc), h('p', { class: 'tv-hint' }, 'Nguồn nguyên văn: ', h('a', { href: b.src, target: '_blank', rel: 'noopener' }, 'Wikisource'), ' (giấy phép CC BY-SA).'),
+      ...list);
+  }
+  const readPref = { hv: true, vi: true };
+  try { Object.assign(readPref, JSON.parse(localStorage.getItem('tuvi-read') || '{}')); } catch (e) {}
+  async function renderRead(bid, cid) {
+    setTab('books');
+    const books = await load('books/books.json');
+    const b = books.find(x => x.id === bid); if (!b) return renderBooks();
+    const i = b.chapters.findIndex(c => c.id === cid); if (i < 0) return renderBook(bid);
+    const ch = await load(`books/${bid}/${cid}.json`);
+    const body = h('div', { class: 'reader' });
+    const paint = () => {
+      body.classList.toggle('no-hv', !readPref.hv); body.classList.toggle('no-vi', !readPref.vi);
+      try { localStorage.setItem('tuvi-read', JSON.stringify(readPref)); } catch (e) {}
+    };
+    const tog = (k, label) => { const cb = h('input', { type: 'checkbox' }); cb.checked = readPref[k]; cb.onchange = () => { readPref[k] = cb.checked; paint(); }; return h('label', null, cb, label); };
+    const meta = b.chapters[i];
+    ch.lines.forEach(l => {
+      if (l.pre) body.append(h('pre', { class: 'r-pre' }, l.pre));
+      else if (l.h) body.append(h('div', { class: 'r-h' }, h('div', { class: 'r-zh' }, l.h), h('div', { class: 'r-hv' }, l.hv), l.vi ? h('div', { class: 'r-vi' }, l.vi) : null));
+      else body.append(h('div', { class: 'r-line' }, h('div', { class: 'r-zh' }, l.zh), h('div', { class: 'r-hv' }, l.hv), h('div', { class: 'r-vi' + (l.vi ? '' : ' pending') }, l.vi || 'Chưa dịch')));
+    });
+    paint();
+    setView(h('div', { class: 'crumbs' }, h('a', { href: '#/sach' }, 'Sách cổ'), ' · ', h('a', { href: `#/sach/${bid}` }, b.title), ' · ', ch.quyen),
+      h('h1', { class: 'page-title' }, ch.title, h('span', { class: 'zh' }, ch.zh)),
+      h('div', { class: 'r-tools' }, tog('hv', 'Phiên âm'), tog('vi', 'Bản dịch'),
+        h('span', { class: 'tv-hint' }, meta.done >= meta.n ? 'Bản dịch AI' : meta.done ? `Đã dịch ${meta.done}/${meta.n} đoạn (AI)` : 'Chương này chưa dịch')),
+      body);
+    const prev = b.chapters[i - 1], next = b.chapters[i + 1];
+    const p = $('#pager'); p.hidden = false; document.body.classList.add('has-pager');
+    $('#pg-prev').disabled = !prev; $('#pg-next').disabled = !next;
+    $('#pg-prev-label').textContent = prev ? prev.title : 'Trước'; $('#pg-next-label').textContent = next ? next.title : 'Sau';
+    $('#pg-pos').textContent = `${i + 1} / ${b.chapters.length}`;
+    $('#pg-prev').onclick = () => prev && (location.hash = `#/read/${bid}/${prev.id}`);
+    $('#pg-next').onclick = () => next && (location.hash = `#/read/${bid}/${next.id}`);
+    $('#pg-toc').onclick = () => (location.hash = `#/sach/${bid}`);
+  }
+
   /* ---------- router ---------- */
   async function route() {
     const hash = location.hash.replace(/^#/, '') || '/';
@@ -378,6 +448,9 @@
       else if (parts[0] === 'laso') await renderLaso();
       else if (parts[0] === 'quiz') await renderQuiz();
       else if (parts[0] === 'search') await renderSearch();
+      else if (parts[0] === 'sach' && parts[1]) await renderBook(parts[1]);
+      else if (parts[0] === 'sach') await renderBooks();
+      else if (parts[0] === 'read' && parts[2]) await renderRead(parts[1], parts[2]);
       else await renderLibrary();
     } catch (e) { setView(h('p', { class: 'loading' }, 'Không tải được nội dung. Thử tải lại trang.')); console.error(e); }
   }
