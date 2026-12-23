@@ -3,7 +3,7 @@
   'use strict';
   const T = window.TuVi;
   const $ = (s, el = document) => el.querySelector(s);
-  const VER = '4';
+  const VER = '5';
 
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);
@@ -189,7 +189,9 @@
       } catch (e) { err.textContent = e.message; out.replaceChildren(); return; }
       const qs = new URLSearchParams({ d: f.date.value, t: f.time.value, g: f.g.value, tz: f.tz.value, lon: f.lon.value, p: f.place.value, dst: f.dst.checked ? 1 : 0, ...(f.hb.value !== '' ? { hb: f.hb.value } : {}) });
       if (f.mode.value === 'dl') history.replaceState(null, '', `#/laso?${qs}`);
-      out.replaceChildren(renderChart(c, starsDb));
+      const lz = h('div');
+      out.replaceChildren(renderChart(c, starsDb), lz);
+      TC.luan(c).then(x => lz.replaceChildren(x), e => console.error(e));
       if (scroll) out.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     if (q.d) go(false);
@@ -417,10 +419,10 @@
     };
     const tog = (k, label) => { const cb = h('input', { type: 'checkbox' }); cb.checked = readPref[k]; cb.onchange = () => { readPref[k] = cb.checked; paint(); }; return h('label', null, cb, label); };
     const meta = b.chapters[i];
-    ch.lines.forEach(l => {
+    ch.lines.forEach((l, li) => {
       if (l.pre) body.append(h('pre', { class: 'r-pre' }, l.pre));
-      else if (l.h) body.append(h('div', { class: 'r-h' }, h('div', { class: 'r-zh' }, l.h), h('div', { class: 'r-hv' }, l.hv), l.vi ? h('div', { class: 'r-vi' }, l.vi) : null));
-      else body.append(h('div', { class: 'r-line' }, h('div', { class: 'r-zh' }, l.zh), h('div', { class: 'r-hv' }, l.hv), h('div', { class: 'r-vi' + (l.vi ? '' : ' pending') }, l.vi || 'Chưa dịch')));
+      else if (l.h) body.append(h('div', { class: 'r-h', 'data-l': li }, h('div', { class: 'r-zh' }, l.h), h('div', { class: 'r-hv' }, l.hv), l.vi ? h('div', { class: 'r-vi' }, l.vi) : null));
+      else body.append(h('div', { class: 'r-line', 'data-l': li }, h('div', { class: 'r-zh' }, l.zh), h('div', { class: 'r-hv' }, l.hv), h('div', { class: 'r-vi' + (l.vi ? '' : ' pending') }, l.vi || 'Chưa dịch')));
     });
     paint();
     setView(h('div', { class: 'crumbs' }, h('a', { href: '#/sach' }, 'Sách cổ'), ' · ', h('a', { href: `#/sach/${bid}` }, b.title), ' · ', ch.quyen),
@@ -428,6 +430,8 @@
       h('div', { class: 'r-tools' }, tog('hv', 'Phiên âm'), tog('vi', 'Bản dịch'),
         h('span', { class: 'tv-hint' }, meta.done >= meta.n ? 'Bản dịch AI' : meta.done ? `Đã dịch ${meta.done}/${meta.n} đoạn (AI)` : 'Chương này chưa dịch')),
       body);
+    const at = parseQuery().l, hit = at != null && body.querySelector(`[data-l="${+at}"]`);
+    if (hit) { hit.classList.add('hl'); hit.scrollIntoView({ block: 'center' }); }
     const prev = b.chapters[i - 1], next = b.chapters[i + 1];
     const p = $('#pager'); p.hidden = false; document.body.classList.add('has-pager');
     $('#pg-prev').disabled = !prev; $('#pg-next').disabled = !next;
@@ -438,6 +442,8 @@
     $('#pg-toc').onclick = () => (location.hash = `#/sach/${bid}`);
   }
 
+  const TC = window.TraCuu({ h, setView, setTab, setPager, load, fold, parseQuery });
+
   /* ---------- router ---------- */
   async function route() {
     const hash = location.hash.replace(/^#/, '') || '/';
@@ -446,6 +452,7 @@
     try {
       if (parts[0] === 'doc' && parts[1]) await renderDoc(parts[1]);
       else if (parts[0] === 'laso') await renderLaso();
+      else if (parts[0] === 'tra-cuu') await TC.render(parts[1]);
       else if (parts[0] === 'quiz') await renderQuiz();
       else if (parts[0] === 'search') await renderSearch();
       else if (parts[0] === 'sach' && parts[1]) await renderBook(parts[1]);
