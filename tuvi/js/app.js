@@ -3,7 +3,7 @@
   'use strict';
   const T = window.TuVi;
   const $ = (s, el = document) => el.querySelector(s);
-  const VER = '12';
+  const VER = '13';
 
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);

@@ -9,7 +9,10 @@
       const m = /^(\d-\d+):(\d+)$/.exec(r || ''); if (!m) return r ? h('span', { class: 'src' }, r) : null;
       return h('a', { class: 'src', href: `#/read/toan-thu/toan-thu-${m[1]}?l=${m[2]}`, title: `Toàn Thư, chương ${m[1]}, dòng ${m[2]}` }, m[0]);
     };
-    const bar = v => h('span', { class: 'pv', title: `Cao hơn ${v}% lá số ngẫu nhiên` }, h('span', { class: 'pv-b' }, h('i', { style: `width:${v}%` })), String(v));
+    /* mức là chính; % và khoảng dao động để nhỏ. z lấy từ Luan.doChac */
+    const VT = ['rất yếu', 'yếu', 'trung bình', 'khá', 'rất cao'];
+    const muc = z => h('span', { class: 'mu', title: `Phân vị ${z.pv}. Khi cho hệ số dao động: ${z.tu}–${z.den}` },
+      h('b', { class: 'mu-' + VT.indexOf(z.muc) }, z.muc), h('span', { class: 'mu-c' }, `${z.chac === 'chắc' ? '' : z.chac + ' · '}${z.pv}%`));
     const chip = (t, on, f) => h('button', { type: 'button', class: 'chip' + (on ? ' on' : ''), onclick: f }, t);
     const LOAI = { 'quý': 'q', 'phú': 'p', 'phú quý': 'pq', 'hung': 'x', 'tạp': 't' };
     const lab = r => h('span', { class: 'lb lb-' + LOAI[r.loai] }, r.loai);
@@ -90,7 +93,12 @@
         ctl.append(inp('Tìm sao…', q0.q, paint)); paint(q0.q || '');
       } else if (sub === 'thuatngu') box.append(h('dl', { class: 'tc-dl' }, ...D.thuatngu.flatMap(x => [h('dt', null, x.t), h('dd', null, x.x)])));
       else box.append(h('ol', { class: 'tc-qt' }, ...D.quytrinh.map(x => h('li', null, h('b', null, x.ten + '. '), x.lam, ' ', src(x.nguon)))),
-        h('div', { class: 'callout debate' }, h('span', { class: 'callout-k' }, 'Đã thử, kết quả kém'), h('div', null, 'Chạy trên lá số vua Bảo Đại (22/10/1913, giờ Dần): tầm vóc ở phân vị 98, nhưng phần vận hạn không đánh dấu năm nào trong ba năm lớn nhất đời ông là 1926 (lên ngôi), 1945 (thoái vị) và 1955 (bị phế truất). Hãy đọc phần năm như lời sách, không phải dự báo.')),
+        h('div', { class: 'callout debate' }, h('span', { class: 'callout-k' }, 'Đã thử, kết quả kém'), h('div', null, 'Chạy trên lá số vua Bảo Đại (22/10/1913, giờ Dần): tầm vóc ở mức rất cao, nhưng phần vận hạn không đánh dấu năm nào trong ba năm lớn nhất đời ông là 1926 (lên ngôi), 1945 (thoái vị) và 1955 (bị phế truất). Hãy đọc phần năm như lời sách, không phải dự báo.')),
+        h('h3', null, 'Thang này đã được thử thế nào'),
+        h('p', null, 'Thử xem lá số của người thật có khác lá xáo trộn ngày giờ, hoặc người có đời khác nhau thì lá có khác nhau không. Kết quả: chưa thấy khác hơn mức may rủi.'),
+        h('div', { class: 'tbl-wrap' }, h('table', { class: 'tv-table' }, h('thead', null, h('tr', null, ...['Nhóm', 'So sánh', 'Tầm vóc trung bình'].map(x => h('th', null, x)))),
+          h('tbody', null, ...[['21.367 người có tiếng, đa số người Âu', 'người thật và lá xáo trộn', '50,5 và 50,0'], ['1.582 người Mỹ có tiếng', 'người thật và lá xáo trộn', '50,7 và 49,9'], ['211 người châu Á có tiếng', 'người thật và lá xáo trộn', '53,9 và 51,7'], ['243 người, hầu hết là hoàng tộc nhà Thanh, giờ sinh theo gia phả', 'sống tới 16 tuổi và mất sớm', '48,6 và 53,6']].map(x => h('tr', null, ...x.map(y => h('td', null, y))))))),
+        h('p', null, 'Trang cũng thử giữ dấu cộng trừ của sách và để dữ liệu quyết định độ lớn từng hệ số: thang mới không đoán tốt hơn trên người chưa dùng để học. Vì vậy các hệ số được giữ như một quy ước để đọc sách cho nhất quán. Dữ liệu: ', h('a', { href: 'https://github.com/tig12/g5', target: '_blank', rel: 'noopener' }, 'Gauquelin'), ', ', h('a', { href: 'https://github.com/AstrologyAi-Data/dati', target: '_blank', rel: 'noopener' }, 'Astro-Seek ẩn danh'), ', gia phả nhà Thanh trích trên Wikipedia tiếng Trung.'),
         h('p', null, 'Dữ liệu gốc dạng bảng: ', h('a', { href: 'https://github.com/DatTrongNg/DatTrongNg.github.io/tree/main/tuvi/data/db', target: '_blank', rel: 'noopener' }, 'xem trên GitHub'), '.'));
     }
 
@@ -105,16 +113,17 @@
       const ds = v => h('span', { class: v > 0 ? 'cong' : v < 0 ? 'tru' : 'muted' }, v > 0 ? 'thuận' : v < 0 ? 'nghịch' : '–');
       const nb = k.van.nams.filter(y => Math.abs(y.nhan) === 2);
       return h('section', { class: 'luan' }, h('h2', { class: 'section-title' }, 'Luận theo sách'),
-        h('p', { class: 'tv-hint' }, 'Máy đối chiếu lá số với cơ sở dữ liệu, không tự thêm lời. Số là phân vị so với 60.000 lá số ngẫu nhiên: 50 là ngang mức giữa. Chưa có nghiên cứu nào cho thấy tử vi đoán đúng hơn ngẫu nhiên.'),
-        h('div', { class: 'tm' }, h('div', null, 'Tầm vóc ', bar(k.tamvoc), ' ', L.MUC(k.tamvoc)), h('div', null, 'Bậc theo sách: ', h('b', null, k.bac.bac), `, ${k.bac.ly} `, src(k.bac.nguon))), nut,
+        h('p', { class: 'tv-hint' }, 'Mức cho biết sách khen lá số tới đâu so với 60.000 lá ngẫu nhiên, không phải dự báo đời thật. Các hệ số do trang đặt, nên máy tính lại với 60 bộ hệ số khác: ít đổi thì chắc, đổi nhiều thì ghi “hơi dao động” hoặc “chưa rõ”. ', h('a', { href: '#/tra-cuu/quytrinh' }, 'Trang đã thử thang này thế nào')),
+        h('div', { class: 'tm' }, h('div', null, 'Tầm vóc: ', muc(k.chac.tamvoc)), h('div', null, 'Bậc theo sách: ', h('b', null, k.bac.bac), `, ${k.bac.ly} `, src(k.bac.nguon))), nut,
         h('h3', null, 'Cách cục'), ...hon,
         hong.length ? h('details', { class: 'tc-row' }, h('summary', null, `Cách không được tính (${hong.length})`), h('ul', null, ...hong.map(z => h('li', null, `${z.r.ten} ở ${z.ten}: ${z.r.nghi ? 'sách tự mâu thuẫn' : z.ly}`)))) : null,
-        h('h3', null, 'Từng cung'), ...k.cung.map(n => h('details', { class: 'tc-row' }, h('summary', null, h('b', null, n.ten), h('span', { class: 'tc-sub' }, n.sao.chinh.map(s => s.replace(/\(.*?\)/, '')).join(', ') || 'Vô chính diệu'), bar(n.pv)),
+        h('h3', null, 'Từng cung'), ...k.cung.map(n => h('details', { class: 'tc-row' }, h('summary', null, h('b', null, n.ten), h('span', { class: 'tc-sub' }, n.sao.chinh.map(s => s.replace(/\(.*?\)/, '')).join(', ') || 'Vô chính diệu'), muc(k.chac.cung[n.ten])),
+          h('p', { class: 'tv-hint' }, `Sách khen mức ${k.chac.cung[n.ten].chu}, ${k.chac.cung[n.ten].chac}. Phân vị ${n.pv}, dao động ${k.chac.cung[n.ten].tu}–${k.chac.cung[n.ten].den}.`),
           h('p', { class: 'tv-hint' }, D.cung.find(x => x.ten === n.ten).hoi), n.cau.length ? h('ul', { class: 'tc-list' }, ...n.cau.slice().sort((a, b) => b.w - a.w).map(q => h('li', null, q.muon ? h('span', { class: 'muted' }, 'Mượn cung đối: ') : null, q.hop ? h('span', { class: q.hop > 0 ? 'cong' : 'tru' }, q.hop > 0 ? 'Hợp can năm: ' : 'Kém can năm: ') : null, h('span', { class: 'muted' }, n.ten === 'Mệnh' ? '' : q.s + ': '), q.t, ' ', q.r === 'sao' ? null : src(q.r)))) : h('p', { class: 'muted' }, 'Sách không có câu nào khớp.'),
           n.cau.an ? h('p', { class: 'tv-hint' }, `${n.cau.an} lời nặng của sách cổ đã ẩn.`) : null)),
-        h('h3', null, 'Giờ sinh có chắc không?'), h('p', { class: 'tv-hint' }, 'Lệch một giờ là ra lá số khác. Nếu giờ sinh chỉ nhớ áng chừng, hãy so ba lá này với đời thật.'),
-        h('div', { class: 'tbl-wrap' }, h('table', { class: 'tv-table' }, h('thead', null, h('tr', null, ...['Giờ', 'Mệnh', 'Thân cư', 'Tầm vóc'].map(x => h('th', null, x)))), h('tbody', null, ...k.gio.map((g, i) => h('tr', { class: i === 1 ? 'now' : null }, h('td', null, g.gio), h('td', null, `${g.menh}: ${g.sao}`), h('td', null, g.than), h('td', null, bar(g.pv))))))),
-        h('h3', null, 'Vận hạn'), h('div', { class: 'tbl-wrap' }, h('table', { class: 'tv-table' }, h('thead', null, h('tr', null, ...['Tuổi', 'Cung', 'Cả vận', 'Nền cung', 'Tứ hóa'].map(x => h('th', null, x)))), h('tbody', null, ...k.van.van.map(v => h('tr', null, h('td', null, `${v.tu}–${v.den}`), h('td', null, v.cung), h('td', null, bar(v.pvv)), h('td', null, String(v.pv)), h('td', null, ds(v.b))))))),
+        h('h3', null, 'Giờ sinh có chắc không?'), h('p', { class: 'tv-hint' }, 'Lệch một giờ là ra lá số khác. Nếu giờ sinh chỉ nhớ áng chừng, hãy tìm giấy khai sinh; đừng chọn lá đẹp hơn, cũng đừng dò theo chuyện đã qua.'),
+        h('div', { class: 'tbl-wrap' }, h('table', { class: 'tv-table' }, h('thead', null, h('tr', null, ...['Giờ', 'Mệnh', 'Thân cư', 'Tầm vóc'].map(x => h('th', null, x)))), h('tbody', null, ...k.gio.map((g, i) => h('tr', { class: i === 1 ? 'now' : null }, h('td', null, g.gio), h('td', null, `${g.menh}: ${g.sao}`), h('td', null, g.than), h('td', null, `${L.MUC(g.pv)} `, h('span', { class: 'mu-c' }, `${g.pv}%`))))))),
+        h('h3', null, 'Vận hạn'), h('div', { class: 'tbl-wrap' }, h('table', { class: 'tv-table' }, h('thead', null, h('tr', null, ...['Tuổi', 'Cung', 'Cả vận', 'Tứ hóa'].map(x => h('th', null, x)))), h('tbody', null, ...k.van.van.map((v, i) => h('tr', null, h('td', null, `${v.tu}–${v.den}`), h('td', null, v.cung), h('td', null, muc(k.chac.van[i])), h('td', null, ds(v.b))))))),
         h('p', null, `Năm có cả ba lớp cùng chiều, ${nam}–${nam + 12}: `, nb.length ? nb.map(y => `${y.y} (${y.nhan > 0 ? 'thuận' : 'nghịch'}, Thái Tuế ở ${y.thaitue})`).join('; ') : 'không có', `. Lá ngẫu nhiên cũng có khoảng ${D.phanvi.nam.ba}% số năm như vậy.`));
     }
     return { render, luan };
