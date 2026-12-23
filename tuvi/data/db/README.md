@@ -27,6 +27,6 @@ Ký hiệu trong bản tóm tắt: `Thiên Lương(V≠H)` là bảng của tran
 
 - Ngưỡng phá cách. Sách chỉ nói "thêm sát, Kỵ thì phá". Trang coi là phá khi tại cung có Hóa Kỵ hoặc từ 2 lục sát, hoặc cả tam phương tứ chính có từ 4 sát và Kỵ.
 - Thang điểm dùng để tính phân vị.
-- Vận hạn chia ba lớp: cung đại vận, tứ hóa đại vận, năm.
+- Vận hạn chia ba lớp: cung đại vận, tứ hóa đại vận, năm. Phần trăm cả vận gộp hai lớp đầu, so với đại vận của các lá số ngẫu nhiên.
 
 Chưa có nghiên cứu nào cho thấy tử vi đoán đúng hơn ngẫu nhiên.

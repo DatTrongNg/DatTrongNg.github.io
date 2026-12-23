@@ -40,6 +40,7 @@
         case 'chi': ok = v.includes(BR[p]); break;
         case 'vcd': ok = (c.chinh[p].length === 0) === v; break;
         case 'giap': ok = v.some(([a, b]) => (x.pos[a] === w(p - 1) && x.pos[b] === w(p + 1)) || (x.pos[b] === w(p - 1) && x.pos[a] === w(p + 1))); break;
+        case 'cungTamHop': ok = [w(p + 4), w(p + 8)].some(q => dat(v, c, q, x, null)); break;
         case 'chieu': ok = A(v, chieu(p)); break;
         case 'chieuMot': ok = M(v, chieu(p)); break;
         case 'hoi': ok = A(v, tam(p)); break;
@@ -137,6 +138,13 @@
     for (const [n, k] of Object.entries(W)) { a += k * diem(c, n === 'Mệnh' ? c.menh : n === 'Thân' ? c.than : x.inv[n], db); b += k; }
     return a / b;
   }
+  /* Đại vận: nền của cung cộng tứ hóa theo can của vận. */
+  function diemVan(c, v, db) {
+    const d = db.diem, x = boc(c, db), p = v.palace; let t = diem(c, p, db);
+    T.TUHOA[v.stem].forEach((s, i) => { const q = x.pos[s], k = q === p ? 1 : q === w(p + 6) ? d.xung : q === w(p + 4) || q === w(p + 8) ? d.tamhop : 0;
+      if (k) t += d.van * k * d.hoa[T.HOA_KIND[i]] * (x.kv(q) ? d.tuantriet : 1); });
+    return t;
+  }
   // bảng 101 mốc → phân vị 0..100
   function phanVi(v, Q) { let lo = 0; while (lo < 100 && Q[lo + 1] <= v) lo++; if (lo >= 100) return 100; const a = Q[lo], b = Q[lo + 1]; return Math.round(lo + (b > a ? Math.max(0, (v - a) / (b - a)) : 0)); }
   const MUC = p => p >= 90 ? 'rất cao' : p >= 70 ? 'khá' : p >= 30 ? 'trung bình' : p >= 10 ? 'yếu' : 'rất yếu';
@@ -207,7 +215,7 @@
     for (const v of c.van.slice(0, 9)) {
       const pv = phanVi(diem(c, v.palace, db), Q), a = pv >= 70 ? 1 : pv <= 30 ? -1 : 0, b = hoaTai(c, v.stem, v.palace);
       const cach = db.cachcuc.cach.filter(r => r.cung[0] === 'Hạn' && dat(r.dk, c, v.palace, x) && !(r.loai !== 'hung' && (x.kv(v.palace) || x.pos['Hóa Kỵ'] === v.palace)));
-      out.push({ tu: v.from, den: v.to, cung: c.cung[v.palace], p: v.palace, can: ST[v.stem], pv, a, b, loc: T.TUHOA[v.stem][0], ky: T.TUHOA[v.stem][3], cach });
+      out.push({ tu: v.from, den: v.to, cung: c.cung[v.palace], p: v.palace, can: ST[v.stem], pv, pvv: db.phanvi.van ? phanVi(diemVan(c, v, db), db.phanvi.van) : null, a, b, loc: T.TUHOA[v.stem][0], ky: T.TUHOA[v.stem][3], cach });
     }
     if (c.lunar && namTu != null) for (let y = namTu; y <= namDen; y++) {
       const tuoi = y - c.lunar.year + 1, v = out.find(z => tuoi >= z.tu && tuoi <= z.den); if (!v) continue;
@@ -262,14 +270,14 @@
       const s = n.sao, cau = n.cau.slice().sort((a, b) => b.w - a.w).slice(0, tru);
       L.push(`- ${n.ten} ${n.chi}: ${s.chinh.join(' ') || 'VCĐ'}${s.phu.length ? ' + ' + s.phu.join(', ') : ''}${s.kv.length ? ' [' + s.kv.join(',') + ']' : ''}; ${n.pv}; ${cau.map(q => (q.muon ? '(mượn) ' : '') + (q.hop ? (q.hop > 0 ? '(hợp can năm) ' : '(kém can năm) ') : '') + q.t + ` [${q.r}]`).join('. ')}${n.cau.an ? ` (${n.cau.an} lời nặng đã ẩn)` : ''}`);
     }
-    L.push('6 ĐẠI VẬN (gốc, hóa vận): ' + k.van.van.map(v => `${v.tu}-${v.den} ${v.cung} pv${v.pv} ${v.a > 0 ? '+' : v.a < 0 ? '−' : '0'}${v.b > 0 ? '+' : v.b < 0 ? '−' : '0'}${v.cach.length ? ' ' + v.cach.map(r => r.ten).join(',') : ''}`).join(' | '));
+    L.push('6 ĐẠI VẬN (phân vị cả vận; gốc cung; dấu gốc, dấu hóa vận): ' + k.van.van.map(v => `${v.tu}-${v.den} ${v.cung} ${v.pvv}; ${v.pv} ${v.a > 0 ? '+' : v.a < 0 ? '−' : '0'}${v.b > 0 ? '+' : v.b < 0 ? '−' : '0'}${v.cach.length ? ' ' + v.cach.map(r => r.ten).join(',') : ''}`).join(' | '));
     const N = k.van.nams, f = (z, d) => N.filter(y => y.nhan === z).map(y => `${y.y}${d} (Thái Tuế ở ${y.thaitue})`), nb = db.phanvi.nam || {};
     if (N.length) L.push(`  Năm cả ba lớp cùng chiều, ${N[0].y}–${N[N.length - 1].y}: ${[...f(2, '+'), ...f(-2, '−')].join(', ') || 'không có'} (lá ngẫu nhiên: ${nb.ba}% số năm)`);
     L.push('7 KIỂM CHỨNG: viết trước dự đoán cụ thể có mốc thời gian, ghi cả lần sai.');
     return L.join('\n');
   }
 
-  const api = { luan, tomTat, cachCuc, cauSach, diem, tamVocTho, phanVi, bacSach, vanHan, soGio, locGio, saoGon, boc, dat, MUC,
+  const api = { luan, tomTat, cachCuc, cauSach, diem, diemVan, tamVocTho, phanVi, bacSach, vanHan, soGio, locGio, saoGon, boc, dat, MUC,
     TABLES: ['cung', 'sao', 'dosang', 'sao_cung', 'menh_chi', 'cachcuc', 'thaitue', 'diem', 'phanvi', 'quytrinh', 'thuatngu'] };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Luan = api;
 })(typeof window !== 'undefined' ? window : this);

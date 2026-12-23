@@ -13,7 +13,7 @@
     const chip = (t, on, f) => h('button', { type: 'button', class: 'chip' + (on ? ' on' : ''), onclick: f }, t);
     const LOAI = { 'quý': 'q', 'phú': 'p', 'phú quý': 'pq', 'hung': 'x', 'tạp': 't' };
     const lab = r => h('span', { class: 'lb lb-' + LOAI[r.loai] }, r.loai);
-    const TEN = { co: 'Có', coMot: 'Có ít nhất một trong', coMot2: 'Và ít nhất một trong', khongCo: 'Không có', chi: 'Tại cung', giap: 'Kẹp hai bên', chieu: 'Chiếu về đủ', hoi: 'Hội đủ', hoiMot: 'Hội ít nhất một', tamhop: 'Hai cung tam hợp có', xung: 'Cung đối diện có', nhihop: 'Cung nhị hợp có một trong', can: 'Người năm', toi: 'Ở đất hãm', menhThan: 'Chia nhau giữ Mệnh và Thân' };
+    const TEN = { co: 'Có', coMot: 'Có ít nhất một trong', coMot2: 'Và ít nhất một trong', khongCo: 'Không có', chi: 'Tại cung', giap: 'Kẹp hai bên', chieu: 'Ba cung chiếu về có đủ', hoi: 'Hội đủ', hoiMot: 'Hội ít nhất một', tamhop: 'Hai cung tam hợp có', xung: 'Cung đối diện có', nhihop: 'Cung nhị hợp có một trong', can: 'Người năm', toi: 'Ở đất hãm', menhThan: 'Chia nhau giữ Mệnh và Thân' };
     const BN = { M: 'miếu', V: 'vượng', MV: 'miếu, vượng', MVD: 'miếu, vượng, đắc' };
     function dk(o) {
       const out = [];
@@ -21,6 +21,7 @@
         if (k === 'ly') continue;
         if (k === 'hoac') out.push(v.map(z => dk(z).join('; ')).join(', hoặc: '));
         else if (k === 'khong') out.push('Không được: ' + dk(v).join('; ').toLowerCase().replace(/hóa (lộc|quyền|khoa|kỵ)/g, (a, b) => 'Hóa ' + b[0].toUpperCase() + b.slice(1)));
+        else if (k === 'cungTamHop') out.push('Một cung tam hợp có: ' + dk(v).join('; '));
         else if (k === 'giap') out.push(TEN[k] + ': ' + v.map(a => a.join(' và ')).join('; '));
         else if (k === 'vcd') out.push('Vô chính diệu'); else if (k === 'kv') out.push('Gặp Tuần hoặc Triệt');
         else if (k === 'o') out.push(Object.entries(v).map(([s, b]) => `${s} ở ${b}`).join(', '));
@@ -113,7 +114,7 @@
           n.cau.an ? h('p', { class: 'tv-hint' }, `${n.cau.an} lời nặng của sách cổ đã ẩn.`) : null)),
         h('h3', null, 'Giờ sinh có chắc không?'), h('p', { class: 'tv-hint' }, 'Lệch một giờ là ra lá số khác. Nếu giờ sinh chỉ nhớ áng chừng, hãy so ba lá này với đời thật.'),
         h('div', { class: 'tbl-wrap' }, h('table', { class: 'tv-table' }, h('thead', null, h('tr', null, ...['Giờ', 'Mệnh', 'Thân cư', 'Tầm vóc'].map(x => h('th', null, x)))), h('tbody', null, ...k.gio.map((g, i) => h('tr', { class: i === 1 ? 'now' : null }, h('td', null, g.gio), h('td', null, `${g.menh}: ${g.sao}`), h('td', null, g.than), h('td', null, bar(g.pv))))))),
-        h('h3', null, 'Vận hạn'), h('div', { class: 'tbl-wrap' }, h('table', { class: 'tv-table' }, h('thead', null, h('tr', null, ...['Tuổi', 'Cung', 'Gốc', 'Hóa của vận'].map(x => h('th', null, x)))), h('tbody', null, ...k.van.van.map(v => h('tr', null, h('td', null, `${v.tu}–${v.den}`), h('td', null, v.cung), h('td', null, bar(v.pv)), h('td', null, ds(v.b))))))),
+        h('h3', null, 'Vận hạn'), h('div', { class: 'tbl-wrap' }, h('table', { class: 'tv-table' }, h('thead', null, h('tr', null, ...['Tuổi', 'Cung', 'Cả vận', 'Nền cung', 'Tứ hóa'].map(x => h('th', null, x)))), h('tbody', null, ...k.van.van.map(v => h('tr', null, h('td', null, `${v.tu}–${v.den}`), h('td', null, v.cung), h('td', null, bar(v.pvv)), h('td', null, String(v.pv)), h('td', null, ds(v.b))))))),
         h('p', null, `Năm có cả ba lớp cùng chiều, ${nam}–${nam + 12}: `, nb.length ? nb.map(y => `${y.y} (${y.nhan > 0 ? 'thuận' : 'nghịch'}, Thái Tuế ở ${y.thaitue})`).join('; ') : 'không có', `. Lá ngẫu nhiên cũng có khoảng ${D.phanvi.nam.ba}% số năm như vậy.`));
     }
     return { render, luan };
