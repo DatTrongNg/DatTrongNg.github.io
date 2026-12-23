@@ -37,6 +37,9 @@
         case 'co': ok = A(v, [p]); break;
         case 'coMot': case 'coMot2': ok = M(v, [p]); break;
         case 'khongCo': ok = !M(v, [p]); break;
+        case 'nam': ok = !!c.male === v; break;
+        case 'truoc': ok = A(v, [w(p + 1)]); break;
+        case 'truocMot': ok = M(v, [w(p + 1)]); break;
         case 'chi': ok = v.includes(BR[p]); break;
         case 'vcd': ok = (c.chinh[p].length === 0) === v; break;
         case 'giap': ok = v.some(([a, b]) => (x.pos[a] === w(p - 1) && x.pos[b] === w(p + 1)) || (x.pos[b] === w(p - 1) && x.pos[a] === w(p + 1))); break;
