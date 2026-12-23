@@ -76,7 +76,7 @@
         paint();
       } else if (sub === 'dosang') {
         const cls = x => 'ds-' + (x === '-' || !x ? '0' : x.toUpperCase()), up = x => (!x || x === '-' ? '·' : x.toUpperCase()), sg = x => 'MVD'.includes(x.toUpperCase());
-        ctl.append(h('p', { class: 'tv-hint' }, 'M miếu, V vượng, Đ đắc, B bình, H hãm. Dòng trên là bảng trang đang dùng, dòng dưới là Toàn Thư. Ô viền đỏ: một bảng nói sáng, bảng kia nói tối; khi luận, cách cục cần sao sáng mà rơi vào ô này thì không được tính.'));
+        ctl.append(h('p', { class: 'tv-hint' }, 'M miếu, V vượng, Đ đắc, B bình, H hãm. Dòng trên là bảng trang đang dùng, dòng dưới là Toàn Thư. Ô viền đỏ: một bảng xếp vào nhóm sáng (M, V, Đ), bảng kia thì không; cách cục cần sao sáng mà rơi vào ô này thì không được tính.'));
         box.append(h('div', { class: 'tbl-wrap' }, h('table', { class: 'tv-table ds' }, h('thead', null, h('tr', null, h('th', null, 'Sao'), ...T.BR.map(b => h('th', null, b)))),
           h('tbody', null, ...Object.entries(D.dosang).flatMap(([s, d]) => {
             const row = (v, ten, o) => h('tr', { class: o ? 'ds2' : null }, h('th', null, ten), ...[...v].map((x, i) => { const y = o || (d.trang && d.toanthu), le = d.trang && d.toanthu[i] !== '-' && sg(d.trang[i]) !== sg(d.toanthu[i]); return h('td', { class: cls(x) + (le ? ' lech' : '') }, up(x) === 'D' ? 'Đ' : up(x)); }));
