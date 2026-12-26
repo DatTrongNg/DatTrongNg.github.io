@@ -1,4 +1,4 @@
-/* Bộ máy luận: chạy quy trình 7 bước trên dữ liệu ở data/db.
+/* Bộ máy luận: cách cục, lời sách, điểm vector, vận hạn, chạy hoàn toàn bằng bảng ở data/db. Không dùng AI.
  * Dùng được trong trình duyệt (window.Luan) và Node (module.exports).
  * Không có câu luận nào viết sẵn trong mã: mọi lời đều lấy từ DB, kèm nguồn chương:dòng. */
 (function (root) {
@@ -99,99 +99,143 @@
       if (ly) { if (opts.tatCa) out.push({ r, p, ten, dat: false, ly }); continue; }
       if (r.them && dat(r.them, c, p, x)) note.push(r.them.ly);
       if (r.can && r.can.tot && r.can.tot.includes(ST[c.ys])) note.push(`hợp người năm ${ST[c.ys]}`);
+      const hang = !r.hang ? '' : tot && r.thuong && dat(r.thuong, c, p, x) ? 'thượng' : r.hang;
       let muc = '';
       if (tot) { const tv = satHoi + (x.kv(p) ? 1 : 0); muc = tv === 0 ? 'trọn' : 'có tì vết'; if (tv) note.push([satHoi ? `${satHoi} sát/Kỵ chiếu` : '', x.kv(p) ? 'gặp Tuần/Triệt' : ''].filter(Boolean).join(', ')); }
-      out.push({ r, p, ten, dat: true, muc, note });
+      out.push({ r, p, ten, dat: true, hang, muc, note });
     }
     return out;
   }
 
-  /* Điểm của trang: chỉ dùng để đổi ra phân vị. */
-  /* Độ sáng: trung bình bảng Nam phái và bảng Toàn Thư. */
-  function sangTB(s, p, d) { const a = d.sang[T.BRIGHT[s][p]], g = d._ds && d._ds[s], b = g && g.toanthu[p] !== '-' ? d.sang[g.toanthu[p].toUpperCase()] : null, k = d.bang == null ? .5 : d.bang; return b == null ? a : a * (1 - k) + b * k; }
-  const heKV = (c, q, d) => (c.tuan.includes(q) ? d.tuan : 1) * (c.triet.includes(q) ? d.triet : 1);
-  /* Sách khen hay chê các sao tại đúng cung này: −1..1. */
-  function loiSach(c, db, ten) {
-    if (!c._ls) Object.defineProperty(c, '_ls', { value: {}, enumerable: false });
-    return ten in c._ls ? c._ls[ten] : (c._ls[ten] = loiSach0(c, db, ten));
-  }
-  function loiSach0(c, db, ten) {
-    if (ten === 'Mệnh') { const m = menhChi(c, db).filter(z => z.hop); return m.length ? Math.sign(m.reduce((a, z) => a + z.hop, 0)) : 0; }
-    const v = cauSach(c, db, ten, { nang: true }).map(z => z.v).filter(Boolean); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0;
-  }
-  /* Điểm cách cục theo cung, có trần: sách xếp sao nặng hơn cách (3-2). */
-  function diemCach(c, db) {
-    if (c._cd && c._cd.d === db.diem) return c._cd.v;
-    if (!c._cc) Object.defineProperty(c, '_cc', { value: cachCuc(c, db), enumerable: false });
-    const o = Array(12).fill(0), k = db.diem.cach;
-    for (const z of c._cc) if (z.r.loai !== 'tạp') o[z.p] += z.r.loai === 'hung' ? k.hung : z.muc === 'trọn' ? k.tron : k.vet;
-    const v = o.map(x => Math.max(-k.toida, Math.min(k.toida, x))); Object.defineProperty(c, '_cd', { value: { d: db.diem, v }, enumerable: false, configurable: true }); return v;
-  }
-  function loi(c, p, d, hoa) {
-    let v = 0; const cs = c.chinh[p];
-    if (cs.length) v += cs.reduce((a, s) => a + sangTB(s, p, d), 0) * (cs.length === 2 ? d.haisao : 1);
-    for (const s of c.stars[p]) {
-      if (hoa[s]) v += d.hoa[hoa[s]];
-      if (d._cat.has(s)) v += d.luccat; if (d._sat.has(s)) v += d.lucsat; if (s === 'Lộc Tồn') v += d.locton;
+  /* ---------- Điểm vector ----------
+   * Mỗi sao, mỗi cách là một vector 4 chiều: Quý, Phú, Phúc, Hòa. Cung p cộng vector của bản cung, xung chiếu, tam hợp, nhị hợp, giáp
+   * và cách cục, rồi nhân với vector của cung (cung ấy hỏi về chiều nào).
+   * db.vector: sao, bộ đôi, cung, hệ số quan hệ (học từ lời sách). db.diem: các quy ước còn lại. db.cachcuc: hạng và vector của cách. */
+  const Z4 = () => [0, 0, 0, 0], them = (a, b, k) => { a[0] += k * b[0]; a[1] += k * b[1]; a[2] += k * b[2]; a[3] += k * b[3]; return a; };
+  const cham = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2] + u[3] * v[3], deu = k => [k, k, k, k];
+  /* Độ sáng: phần sáng (miếu 1, vượng 0,75, đắc 0,4) và phần hãm, trung bình hai bảng, tính từ mức trung bình 12 cung của chính sao ấy. */
+  const SANG = { M: [1, 0], V: [.75, 0], D: [.4, 0], B: [0, 0], H: [0, 1] };
+  function doSang(s, p, db) {
+    const D = db.dosang, G = D._g || (Object.defineProperty(D, '_g', { value: {}, enumerable: false }), D._g);
+    if (!(s in G)) {
+      const a = D[s] ? Array.from({ length: 12 }, (_, i) => { const L = ['trang', 'toanthu'].map(k => D[s][k] && D[s][k][i] !== '-' ? SANG[D[s][k][i].toUpperCase()] : null).filter(Boolean); return L.length ? [0, 1].map(j => L.reduce((t, z) => t + z[j], 0) / L.length) : [0, 0]; }) : null;
+      G[s] = a && a.map(z => [0, 1].map(j => z[j] - a.reduce((t, y) => t + y[j], 0) / 12));
     }
-    return v;
+    return G[s] ? G[s][p] : [0, 0];
   }
-  function diem(c, p, db) {
-    const d = db.diem, hoa = c.hoa;
-    if (!d._cat) { d._cat = new Set(d.luccatDS); d._sat = new Set(d.lucsatDS); d._pt = new Set(d.phutotDS); d._px = new Set(d.phuxauDS); }
-    d._ds = db.dosang; const S = c.stars, kv = q => heKV(c, q, d);
-    let own = loi(c, p, d, hoa);
-    const X = w(p + 6);
-    if (!c.chinh[p].length) own += d.vcd.heso * c.chinh[X].reduce((a, s) => a + sangTB(s, X, d), 0) + d.vcd.tru;
-    let mn = 0; for (const s of S[p]) { if (d._pt.has(s)) mn += d.phutot; if (d._px.has(s)) mn += d.phuxau; }
-    own += Math.max(-d.phutoida, Math.min(d.phutoida, mn));
-    if (S[p].includes('Thiên Mã') && (S[p].includes('Lộc Tồn') || S[p].some(s => hoa[s] === 'Lộc'))) own += d.locma;
-    own += d.loisach * loiSach(c, db, c.cung[p]);
-    own *= kv(p);
-    const L = w(p - 1), R = w(p + 1), cap = (a, b) => (S[L].includes(a) && S[R].includes(b)) || (S[L].includes(b) && S[R].includes(a));
-    let g = 0;
-    if (cap('Tử Vi', 'Thiên Phủ')) g += d.giap.tuphu;
-    for (const [a, b] of [['Kình Dương', 'Đà La'], ['Hỏa Tinh', 'Linh Tinh'], ['Địa Không', 'Địa Kiếp']]) if (cap(a, b)) g += d.giap.satcap;
-    const ht = q => S[q].some(s => hoa[s] && hoa[s] !== 'Kỵ');
-    if (ht(L) && ht(R)) g += d.giap.hoacat;
-    const t = d.goc + own + d.xung * loi(c, X, d, hoa) * kv(X) + d.tamhop * (loi(c, w(p + 4), d, hoa) * kv(w(p + 4)) + loi(c, w(p + 8), d, hoa) * kv(w(p + 8))) + d.nhihop * loi(c, nhihop(p), d, hoa) + g + diemCach(c, db)[p];
-    return Math.max(d.min, Math.min(d.max, t));
+  /* Bảng hệ số đang dùng; bo: một bộ lấy mẫu lại trong db.dao (chỉ thay phần học từ sách). */
+  function heSo(db, bo) {
+    const g = db.vector, giu = bo || g; if (giu._k && giu._k.goc === db.diem) return giu._k;
+    const ten = Object.keys(g.sao).filter(s => g.sao[s].hoc), doi = Object.keys(g.doi), K = { sao: Object.assign({}, g.sao), doi: g.doi, hl: g.hl, al: g.al, u: {}, b: {}, d: bo && bo.qu ? Object.assign({}, db.diem, bo.qu) : db.diem, goc: db.diem };
+    if (bo) { bo.sao.forEach((r, i) => { K.sao[ten[i]] = { v: r.slice(0, 4), s: r[4], h: r[5], hoc: 1 }; }); K.doi = Object.fromEntries(bo.doi.map((r, i) => [doi[i], r])); K.hl = bo.hl; K.al = bo.al; }
+    Object.keys(g.cung).forEach((n, i) => { K.u[n] = g.cung[n].u; K.b[n] = bo ? bo.b[i] : g.cung[n].b; });
+    Object.defineProperty(giu, '_k', { value: K, enumerable: false, configurable: true, writable: true }); return K;
   }
-  function tamVocTho(c, db) {
-    const W = db.diem.tamvoc, x = boc(c, db); let a = 0, b = 0;
-    for (const [n, k] of Object.entries(W)) { a += k * diem(c, n === 'Mệnh' ? c.menh : n === 'Thân' ? c.than : x.inv[n], db); b += k; }
+  const heKV = (c, q, d) => (c.tuan.includes(q) ? d.tuan : 1) * (c.triet.includes(q) ? d.triet : 1);
+  /* Phần riêng của từng sao tại cung p: [tên sao, vector]. */
+  function gop(c, p, db, K) {
+    const out = [], S = c.stars[p], cs = c.chinh[p], hoa = c.hoa, d = K.d;
+    const mot = s => { const z = K.sao[s], g = doSang(s, p, db); return them(them(Z4(), z.v, 1), deu(1), (z.s || 0) * g[0] - (z.h || 0) * g[1]); };
+    for (const s of cs) out.push([s, mot(s), 1]);
+    if (cs.length === 2) { const [a, b] = cs.slice().sort((x, y) => T.CHINH_TT.indexOf(x) - T.CHINH_TT.indexOf(y)), v = K.doi[a + '|' + b]; if (v) out.push([`${a} cùng ${b}`, v.slice(), 1]); }
+    const phu = Z4(); let np = 0;
+    for (const s of S) {
+      if (hoa[s]) out.push(['Hóa ' + hoa[s], K.sao['Hóa ' + hoa[s]].v.slice(), 0]);
+      const z = K.sao[s]; if (!z || CHINH.has(s)) continue;
+      if (z.hoc) out.push([s, mot(s), 0]); else { them(phu, z.v, 1); np++; }
+    }
+    if (np) out.push(['phụ tinh', phu.map(x => Math.max(-d.phutoida, Math.min(d.phutoida, x))), 0]);
+    const hl = ['Hỏa Tinh', 'Linh Tinh'].filter(s => S.includes(s)).length;
+    if (hl) { const k = Math.max(cs.includes('Tham Lang') ? K.hl[0] : 0, cs.includes('Vũ Khúc') ? K.hl[1] : 0); if (k) out.push([`${cs.includes('Tham Lang') ? 'Tham Lang' : 'Vũ Khúc'} gặp Hỏa, Linh`, deu(k * hl), 0]); }
+    return out;
+  }
+  const CAPDOI = [['Tử Vi', 'Thiên Phủ'], ['Thái Dương', 'Thái Âm'], ['Tả Phù', 'Hữu Bật'], ['Văn Xương', 'Văn Khúc'], ['Thiên Khôi', 'Thiên Việt'], ['Kình Dương', 'Đà La'], ['Hỏa Tinh', 'Linh Tinh'], ['Địa Không', 'Địa Kiếp']];
+  /* Cặp sao kẹp hai bên. Kình Đà lúc nào cũng kẹp Lộc Tồn nên chỉ kể khi có Hóa Kỵ, hoặc Lộc Tồn đứng trơ trọi. */
+  function giapTai(c, p, db) {
+    const x = boc(c, db), L = w(p - 1), R = w(p + 1), out = CAPDOI.filter(([a, b]) => (x.pos[a] === L && x.pos[b] === R) || (x.pos[a] === R && x.pos[b] === L))
+      .filter(([a]) => a !== 'Kình Dương' || x.pos['Hóa Kỵ'] === p || (!c.chinh[p].length && !x.dem(CATDS, [p])));
+    const hl = [L, R].map(q => [...HOATOT, 'Lộc Tồn'].filter(s => x.pos[s] === q)); if (hl[0].length && hl[1].length && hl.flat().some(s => s !== 'Lộc Tồn')) out.push([hl[0][0], hl[1][0]]);
+    return out;
+  }
+  /* Vector cách cục theo cung. */
+  function vecCach(c, db, K) {
+    if (!c._cc) Object.defineProperty(c, '_cc', { value: cachCuc(c, db), enumerable: false });
+    const d = K.d.cach, o = Array.from({ length: 12 }, () => ({ v: Z4(), giap: false, ds: [] }));
+    for (const z of c._cc) { if (!z.r.v || !z.hang) continue; const m = (z.r.k || 0) * (z.hang !== z.r.hang ? d.len : 1) * (z.muc === 'có tì vết' ? d.vet : 1); them(o[z.p].v, z.r.v, m); o[z.p].ds.push([z.r.ten, z.r.v.map(a => a * m)]); if (z.r.dk.giap || z.r.dk.hoac) o[z.p].giap = true; }
+    return o;
+  }
+  /* Vector đầy đủ của 12 cung. */
+  function truong(c, db, K) {
+    if (c._t && c._t.K === K) return c._t;
+    const d = K.d, O = [], M = [], kv = []; for (let p = 0; p < 12; p++) { const v = Z4(), m = Z4(); kv.push(heKV(c, p, d)); for (const [, z, ch] of gop(c, p, db, K)) { them(v, z, kv[p]); if (ch) them(m, z, kv[p]); } O.push(v); M.push(m); }
+    const C = vecCach(c, db, K), G = [], F = O.map((v, p) => {
+      const f = v.slice(), X = w(p + 6); if (!c.chinh[p].length) them(f, M[X], d.vcd * kv[p]);
+      them(f, O[X], K.al[1]); them(f, O[w(p + 4)], K.al[2]); them(f, O[w(p + 8)], K.al[2]); them(f, O[nhihop(p)], K.al[3]);
+      const g = Z4(); if (!C[p].giap) for (const [a, b] of giapTai(c, p, db)) { them(g, K.sao[a].v, d.giap); them(g, K.sao[b].v, d.giap); } G.push(g);
+      them(f, g, 1); return them(f, C[p].v, 1); });
+    const t = { K, O, M, F, C, G, kv }; Object.defineProperty(c, '_t', { value: t, enumerable: false, configurable: true }); return t;
+  }
+  /* Phần bù: câu sách nào mà bảng vector đoán chưa đúng thì được cộng đúng phần lệch (tính sẵn trong bảng, cột b). */
+  function buSach(c, db, ten) {
+    if (!c._bu) Object.defineProperty(c, '_bu', { value: {}, enumerable: false }); if (ten in c._bu) return c._bu[ten];
+    const x = boc(c, db), nh = {}; let t = 0;
+    if (ten === 'Mệnh') { const q = c.chinh[c.menh].length ? c.menh : w(c.menh + 6); for (const e of db.menh_chi) if (e.b && e.b[BR[q]] && c.chinh[q].includes(e.s)) (nh.C = nh.C || []).push(e.b[BR[q]][c.ys] * (q === c.menh ? 1 : db.diem.muon)); }
+    else for (const z of cauSach(c, db, ten, { nang: true })) if (z.b) { const k = CHINH.has(z.s) ? 'C' : z.s; (nh[k] = nh[k] || []).push(z.b * (z.muon ? db.diem.muon : 1)); }
+    for (const a of Object.values(nh)) t += a.reduce((p, q) => p + q, 0) / a.length;
+    return (c._bu[ten] = t);
+  }
+  const diem = (c, p, db, K = heSo(db)) => K.b[c.cung[p]] + cham(K.u[c.cung[p]], truong(c, db, K).F[p]) + buSach(c, db, c.cung[p]);
+  const nenVan = (c, p, db, K = heSo(db)) => cham(K.u['Mệnh'], truong(c, db, K).F[p]);   // cung làm Mệnh tạm của mười năm, hoặc Thân
+  function tamVocTho(c, db, K = heSo(db)) {
+    const W = K.d.tamvoc, x = boc(c, db); let a = 0, b = 0;
+    for (const [n, k] of Object.entries(W)) { a += k * (n === 'Thân' ? nenVan(c, c.than, db, K) : diem(c, x.inv[n], db, K) - K.b[n]); b += k; }
     return a / b;
   }
-  /* Đại vận: nền của cung cộng tứ hóa theo can của vận. */
-  function diemVan(c, v, db) {
-    const d = db.diem, x = boc(c, db), p = v.palace; let t = diem(c, p, db);
-    T.TUHOA[v.stem].forEach((s, i) => { const q = x.pos[s], k = q === p ? 1 : q === w(p + 6) ? d.xung : q === w(p + 4) || q === w(p + 8) ? d.tamhop : 0;
-      if (k) t += d.van * k * d.hoa[T.HOA_KIND[i]] * heKV(c, q, d); });
+  /* Bốn chiều của cả lá: Quý, Phú, Phúc, Hòa. */
+  function bonChieu(c, db, K = heSo(db)) {
+    const x = boc(c, db), F = truong(c, db, K).F;
+    return K.d.chieu.map((W, i) => { let a = 0, b = 0; for (const [n, k] of Object.entries(W)) { a += k * F[n === 'Thân' ? c.than : x.inv[n]][i]; b += k; } return a / b; });
+  }
+  /* Đại vận: cung của vận làm Mệnh tạm, cộng tứ hóa theo can của vận. */
+  function diemVan(c, v, db, K = heSo(db)) {
+    const x = boc(c, db), p = v.palace; let t = nenVan(c, p, db, K);
+    T.TUHOA[v.stem].forEach((s, i) => { const q = x.pos[s], k = q === p ? 1 : q === w(p + 6) ? K.al[1] : q === w(p + 4) || q === w(p + 8) ? K.al[2] : 0;
+      if (k) t += K.d.van * k * cham(K.u['Mệnh'], K.sao['Hóa ' + T.HOA_KIND[i]].v) * heKV(c, q, K.d); });
     return t;
+  }
+  /* Điểm của một cung tách theo nguồn, và từng sao kéo lên hay kéo xuống bao nhiêu. */
+  function tachDiem(c, p, db, ten) {
+    const K = heSo(db), t = truong(c, db, K), n = ten || c.cung[p], u = K.u[n], X = w(p + 6), vcd = !c.chinh[p].length, sao = [];
+    const NOI = [[p, 1, 'tại cung'], [X, K.al[1], 'xung chiếu'], [w(p + 4), K.al[2], 'tam hợp'], [w(p + 8), K.al[2], 'tam hợp'], [nhihop(p), K.al[3], 'nhị hợp']];
+    for (const [q, k, o] of NOI) for (const [s, v, ch] of gop(c, q, db, K)) sao.push({ s, o, q, d: cham(u, v) * t.kv[q] * (k + (vcd && q === X && ch ? K.d.vcd * t.kv[p] : 0)) });
+    for (const [s, v] of t.C[p].ds) sao.push({ s, o: 'cách cục', q: p, d: cham(u, v) });
+    if (!t.C[p].giap) for (const cap of giapTai(c, p, db)) sao.push({ s: cap.join(', '), o: 'giáp', q: p, d: K.d.giap * cap.reduce((a, s) => a + cham(u, K.sao[s].v), 0) });
+    const tg = f => sao.filter(f).reduce((a, z) => a + z.d, 0);
+    return { nen: K.b[n], ban: tg(z => z.o === 'tại cung'), xung: tg(z => z.o === 'xung chiếu'), tam: tg(z => z.o === 'tam hợp'), nhi: tg(z => z.o === 'nhị hợp'), giap: tg(z => z.o === 'giáp'), cach: tg(z => z.o === 'cách cục'), bu: buSach(c, db, c.cung[p]), sao: sao.sort((a, b) => Math.abs(b.d) - Math.abs(a.d)) };
   }
   // bảng 101 mốc → phân vị 0..100
   function phanVi(v, Q) { let lo = 0; while (lo < 100 && Q[lo + 1] <= v) lo++; if (lo >= 100) return 100; const a = Q[lo], b = Q[lo + 1]; return Math.round(lo + (b > a ? Math.max(0, (v - a) / (b - a)) : 0)); }
   const MUC = p => p >= 90 ? 'rất cao' : p >= 70 ? 'khá' : p >= 30 ? 'trung bình' : p >= 10 ? 'yếu' : 'rất yếu';
 
-  /* Độ chắc: các hệ số là do trang đặt, nên cho chúng dao động (giữ dấu và thứ tự của sách) rồi xem mức có đổi không.
-     db.dao.bo: các bộ hệ số và mốc phân vị riêng của từng bộ, do tools/dochac.js tạo. */
-  const TENMUC = ['rất yếu', 'yếu', 'trung bình', 'khá', 'rất cao'], bacMuc = p => p >= 90 ? 4 : p >= 70 ? 3 : p >= 30 ? 2 : p >= 10 ? 1 : 0;
+  /* Độ chắc: bảng vector học từ khoảng 870 câu sách. Lấy mẫu lại các câu ấy 40 lần, mỗi lần học ra một bảng và cho các quy ước xê dịch, rồi xem mức có đổi không.
+     db.dao.bo: các bảng ấy và mốc phân vị riêng của từng bảng, do tools/hieuchuan.js tạo. */
+  const TENMUC = ['rất yếu', 'yếu', 'trung bình', 'khá', 'rất cao'], bacMuc = p => p >= 90 ? 4 : p >= 70 ? 3 : p >= 30 ? 2 : p >= 10 ? 1 : 0, CHIEU = ['Quý', 'Phú', 'Phúc', 'Hòa'];
   function moc(v, Q) { const n = Q.length - 1; if (v <= Q[0]) return 0; if (v >= Q[n]) return 100; let i = 0; while (Q[i + 1] <= v) i++; return 100 / n * (i + (v - Q[i]) / (Q[i + 1] - Q[i])); }
   function tongHop(a, pv) {
     const n = a.length, dem = [0, 0, 0, 0, 0]; a.forEach(x => dem[bacMuc(x)]++);
-    const s = a.slice().sort((x, y) => x - y), m = bacMuc(pv), tu = Math.round(s[Math.floor(.1 * n)]), den = Math.round(s[Math.min(n - 1, Math.floor(.9 * n))]);
+    const s = a.slice().sort((x, y) => x - y), m = bacMuc(pv), tu = Math.min(pv, Math.round(s[Math.floor(.1 * n)])), den = Math.max(pv, Math.round(s[Math.min(n - 1, Math.floor(.9 * n))]));
     const ke = dem.map((k, i) => [i === m ? -1 : k, i]).sort((x, y) => y[0] - x[0])[0], hoac = ke[0] >= .2 * n ? TENMUC[ke[1]] : null, r = den - tu;
-    // chắc: đổi hệ số mà chỉ xê dịch ít; chưa rõ: xê dịch hơn một phần ba thang
+    // chắc: học lại mà chỉ xê dịch ít; chưa rõ: xê dịch hơn một phần ba thang
     return { pv, muc: TENMUC[m], hoac, tu, den, chac: r <= 20 ? 'chắc' : r <= 35 ? 'hơi dao động' : 'chưa rõ', chu: TENMUC[m] + (hoac ? ` (có thể ${hoac})` : '') };
   }
   function doChac(c, db) {
-    const x = boc(c, db), cung = {}, van = [], tv = [], V = c.van.slice(0, 9); T.CUNG.forEach(n => { cung[n] = []; }); V.forEach(() => van.push([]));
-    for (const b of db.dao.bo) {
-      const e = b._db || (b._db = Object.assign({}, db, { diem: Object.assign({}, db.diem, b.diem, { _cat: null }) }));
-      T.CUNG.forEach(n => cung[n].push(moc(diem(c, x.inv[n], e), b.cung))); V.forEach((v, i) => van[i].push(moc(diemVan(c, v, e), b.van))); tv.push(moc(tamVocTho(c, e), b.tamvoc));
+    const x = boc(c, db), P = db.phanvi, cung = {}, van = [], tv = [], ch = [[], [], [], []], V = c.van.slice(0, 9); T.CUNG.forEach(n => { cung[n] = []; }); V.forEach(() => van.push([]));
+    for (const b of db.dao ? db.dao.bo : []) {
+      const K = heSo(db, b);
+      T.CUNG.forEach((n, i) => cung[n].push(moc(diem(c, x.inv[n], db, K), b.q.cung[i]))); V.forEach((v, i) => van[i].push(moc(diemVan(c, v, db, K), b.q.van))); tv.push(moc(tamVocTho(c, db, K), b.q.tamvoc)); bonChieu(c, db, K).forEach((v, i) => ch[i].push(moc(v, b.q.chieu[i])));
     }
-    const o = { cung: {}, van: V.map((v, i) => tongHop(van[i], phanVi(diemVan(c, v, db), db.phanvi.van))), tamvoc: tongHop(tv, phanVi(tamVocTho(c, db), db.phanvi.tamvoc)) };
-    T.CUNG.forEach(n => { o.cung[n] = tongHop(cung[n], phanVi(diem(c, x.inv[n], db), db.phanvi.cung)); }); return o;
+    const o = { cung: {}, van: V.map((v, i) => tongHop(van[i], phanVi(diemVan(c, v, db), P.van))), tamvoc: tongHop(tv, phanVi(tamVocTho(c, db), P.tamvoc)), chieu: Object.fromEntries(bonChieu(c, db).map((v, i) => [CHIEU[i], tongHop(ch[i], phanVi(v, P.chieu[CHIEU[i]]))])) };
+    T.CUNG.forEach(n => { o.cung[n] = tongHop(cung[n], phanVi(diem(c, x.inv[n], db), P.cung[n])); }); return o;
   }
 
   /* Bậc theo Toàn Thư quyển 3, chương 3-0 dòng 10–17. */
@@ -232,7 +276,7 @@
       if (e.sang) { const g = x.sang(s, ps), a = g.a || g.b; if (!a || !(e.sang === 'H' ? a === 'H' && (g.b == null || g.b === 'H') : 'MVD'.includes(a) && g.b !== 'H')) continue; }
       if (e.n && !opts.nang) { out.an = (out.an || 0) + 1; continue; }
       // câu càng nhiều điều kiện càng riêng cho lá này
-      out.push({ s, t: e.t, r: e.r, n: !!e.n, v: e.v || 0, w: (e.dong ? 3 : 0) + (e.chi ? 2 : 0) + (e.sat ? 2 : 0) + (e.cat ? 2 : 0) + (e.sang ? 1 : 0) + (CHINH.has(s) ? 1 : 0), muon: muon && CHINH.has(s) });
+      out.push({ s, t: e.t, r: e.r, n: !!e.n, v: e.v || 0, dem: e.v === null, b: e.b || 0, w: (e.dong ? 3 : 0) + (e.chi ? 2 : 0) + (e.sat ? 2 : 0) + (e.cat ? 2 : 0) + (e.sang ? 1 : 0) + (CHINH.has(s) ? 1 : 0), muon: muon && CHINH.has(s) });
     }
     return out;
   }
@@ -255,10 +299,10 @@
     return l === k ? 0 : l ? 1 : -1;
   }
   function vanHan(c, db, namTu, namDen) {
-    const x = boc(c, db), Q = db.phanvi.cung, out = [], nams = [];
+    const x = boc(c, db), Q = db.phanvi.nen, out = [], nams = [];
     const dau = v => v > 0 ? '+' : v < 0 ? '−' : '0';
     for (const v of c.van.slice(0, 9)) {
-      const pv = phanVi(diem(c, v.palace, db), Q), a = pv >= 70 ? 1 : pv <= 30 ? -1 : 0, b = hoaTai(c, v.stem, v.palace);
+      const pv = Q ? phanVi(nenVan(c, v.palace, db), Q) : 50, a = pv >= 70 ? 1 : pv <= 30 ? -1 : 0, b = hoaTai(c, v.stem, v.palace);
       const cach = db.cachcuc.cach.filter(r => r.cung[0] === 'Hạn' && dat(r.dk, c, v.palace, x) && !(r.loai !== 'hung' && (x.kv(v.palace) || x.pos['Hóa Kỵ'] === v.palace)));
       out.push({ tu: v.from, den: v.to, cung: c.cung[v.palace], p: v.palace, can: ST[v.stem], pv, pvv: db.phanvi.van ? phanVi(diemVan(c, v, db), db.phanvi.van) : null, a, b, loc: T.TUHOA[v.stem][0], ky: T.TUHOA[v.stem][3], cach });
     }
@@ -297,34 +341,12 @@
   /* Chạy cả quy trình. */
   function luan(c, db, o = {}) {
     const x = boc(c, db), nam = o.nam || new Date().getFullYear();
-    const cung = T.CUNG.map(n => { const p = x.inv[n]; return { ten: n, p, chi: BR[p], sao: saoGon(c, p, db), pv: phanVi(diem(c, p, db), db.phanvi.cung), cau: cauSach(c, db, n, o) }; });
-    return { cung, bac: bacSach(c, db), cach: cachCuc(c, db), chac: db.dao ? doChac(c, db) : null, tamvoc: phanVi(tamVocTho(c, db), db.phanvi.tamvoc),
+    const cung = T.CUNG.map(n => { const p = x.inv[n]; return { ten: n, p, chi: BR[p], sao: saoGon(c, p, db), pv: phanVi(diem(c, p, db), db.phanvi.cung[n]), cau: cauSach(c, db, n, o) }; });
+    return { cung, bac: bacSach(c, db), cach: cachCuc(c, db), chac: doChac(c, db), tamvoc: phanVi(tamVocTho(c, db), db.phanvi.tamvoc),
       van: vanHan(c, db, o.tuNam || nam, o.denNam || nam + 12), gio: o.mk ? soGio(o.mk, c.h, db) : null };
   }
 
-  /* Bản tóm tắt gọn, để đọc hoặc đưa cho AI luận tiếp mà không tốn nhiều chữ. */
-  function tomTat(c, db, o = {}) {
-    const k = luan(c, db, o), L = [], tru = o.cau || 4;
-    L.push(`${c.male ? 'Nam' : 'Nữ'} ${ST[c.ys]} ${BR[c.yb]}, ${c.d}/${c.m} âm, giờ ${BR[c.h]} | ${c.banMenh}, ${c.cucName} | Mệnh ${BR[c.menh]}, Thân cư ${c.cung[c.than]} | Tuần ${c.tuan.map(i => BR[i]).join('-')}, Triệt ${c.triet.map(i => BR[i]).join('-')}`);
-    if (k.gio) L.push('1 GIỜ: ' + k.gio.map(g => `${g.gio}: Mệnh ${g.menh} ${g.sao}, Thân ${g.than}, tầm vóc ${g.pv}`).join(' | '));
-    L.push(`2 BẬC (sách): ${k.bac.bac} – ${k.bac.ly} [${k.bac.nguon}]`);
-    L.push('3 CÁCH: ' + (k.cach.map(z => `${z.r.ten} @${z.ten} (${z.r.loai}${z.muc ? ', ' + z.muc : ''}${z.note && z.note.length ? ': ' + z.note.join('; ') : ''}) [${z.r.ref[0]}]`).join(' | ') || 'không có cách nào đạt'));
-    const ch = z => `${z.chu}, ${z.chac} (phân vị ${z.pv}, dao động ${z.tu}–${z.den})`;
-    L.push('  Mức = sách khen tới đâu so với lá ngẫu nhiên, không phải dự báo. Độ chắc = mức có giữ nguyên khi đổi hệ số không.');
-    L.push(`4 TẦM VÓC: ${ch(k.chac.tamvoc)}`);
-    L.push('5 CUNG (sao; mức; lời sách):');
-    for (const n of k.cung) {
-      const s = n.sao, cau = n.cau.slice().sort((a, b) => b.w - a.w).slice(0, tru);
-      L.push(`- ${n.ten} ${n.chi}: ${s.chinh.join(' ') || 'VCĐ'}${s.phu.length ? ' + ' + s.phu.join(', ') : ''}${s.kv.length ? ' [' + s.kv.join(',') + ']' : ''}; ${ch(k.chac.cung[n.ten])}; ${cau.map(q => (q.muon ? '(mượn) ' : '') + (q.hop ? (q.hop > 0 ? '(hợp can năm) ' : '(kém can năm) ') : '') + q.t + ` [${q.r}]`).join('. ')}${n.cau.an ? ` (${n.cau.an} lời nặng đã ẩn)` : ''}`);
-    }
-    L.push('6 ĐẠI VẬN (mức cả vận; dấu gốc, dấu hóa vận): ' + k.van.van.map((v, i) => `${v.tu}-${v.den} ${v.cung} ${k.chac.van[i].chu}, ${k.chac.van[i].chac}; ${v.a > 0 ? '+' : v.a < 0 ? '−' : '0'}${v.b > 0 ? '+' : v.b < 0 ? '−' : '0'}${v.cach.length ? ' ' + v.cach.map(r => r.ten).join(',') : ''}`).join(' | '));
-    const N = k.van.nams, f = (z, d) => N.filter(y => y.nhan === z).map(y => `${y.y}${d} (Thái Tuế ở ${y.thaitue})`), nb = db.phanvi.nam || {};
-    if (N.length) L.push(`  Năm cả ba lớp cùng chiều, ${N[0].y}–${N[N.length - 1].y}: ${[...f(2, '+'), ...f(-2, '−')].join(', ') || 'không có'} (lá ngẫu nhiên: ${nb.ba}% số năm)`);
-    L.push('7 KIỂM CHỨNG: viết trước dự đoán cụ thể có mốc thời gian, ghi cả lần sai.');
-    return L.join('\n');
-  }
-
-  const api = { sangTB, heKV, loiSach, diemCach, luan, tomTat, cachCuc, cauSach, diem, diemVan, tamVocTho, phanVi, bacSach, vanHan, soGio, locGio, saoGon, boc, dat, MUC, doChac,
-    TABLES: ['cung', 'sao', 'dosang', 'sao_cung', 'menh_chi', 'cachcuc', 'thaitue', 'diem', 'phanvi', 'dao', 'quytrinh', 'thuatngu'] };
+  const api = { heSo, gop, giapTai, truong, buSach, tachDiem, bonChieu, nenVan, CHIEU, doSang, chieu, tam, nhihop, luan, cachCuc, cauSach, diem, diemVan, tamVocTho, phanVi, bacSach, vanHan, soGio, locGio, saoGon, boc, dat, MUC, doChac,
+    TABLES: ['cung', 'sao', 'dosang', 'sao_cung', 'menh_chi', 'cachcuc', 'bosao', 'thaitue', 'vector', 'diem', 'phanvi', 'dao', 'quytrinh', 'thuatngu'] };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Luan = api;
 })(typeof window !== 'undefined' ? window : this);

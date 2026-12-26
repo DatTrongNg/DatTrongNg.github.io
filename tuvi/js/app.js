@@ -3,7 +3,7 @@
   'use strict';
   const T = window.TuVi;
   const $ = (s, el = document) => el.querySelector(s);
-  const VER = '15';
+  const VER = '16';
 
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);
@@ -139,6 +139,7 @@
     const timeBox = field('Giờ sinh (đồng hồ)', f.time);
     const tzBox = field('Múi giờ (UTC+)', f.tz), lonBox = field('Kinh độ (°Đông)', f.lon);
     const err = h('div', { class: 'tv-err' });
+    let lich = q.l ? +q.l : null;       // 8: âm lịch miền Nam 1968–1975
     const out = h('div');
     const syncPlace = () => {
       const p = PLACES.find(x => x.id === f.place.value);
@@ -146,6 +147,7 @@
     };
     f.place.onchange = syncPlace;
     f.tz.oninput = f.lon.oninput = () => { f.place.value = 'other'; };
+    f.date.onchange = f.ay.onchange = () => { lich = null; };
     f.mode.onchange = () => {
       const al = f.mode.value === 'al';
       lunarBox.style.display = al ? '' : 'none'; solarBox.style.display = al ? 'none' : '';
@@ -172,9 +174,9 @@
       try {
         const hb = f.hb.value === '' ? null : +f.hb.value;
         if (f.mode.value === 'al') {
-          const s = T.lunar2solar(+f.ad.value, +f.am.value, +f.ay.value, f.leap.checked);
+          const s = T.lunar2solar(+f.ad.value, +f.am.value, +f.ay.value, f.leap.checked, lich || undefined);
           if (!s) throw new Error('Ngày âm lịch không hợp lệ (năm đó có thể không có tháng nhuận này).');
-          c = T.fromSolar({ d: s[0], m: s[1], y: s[2], hourBranch: hb == null ? 0 : hb, male });
+          c = T.fromSolar({ d: s[0], m: s[1], y: s[2], hourBranch: hb == null ? 0 : hb, male, calTz: lich });
           c.inputSolar = s;
         } else {
           if (!f.date.value) throw new Error('Chưa nhập ngày sinh.');
@@ -182,15 +184,19 @@
           if (hb == null) {
             if (!f.time.value) throw new Error('Chưa nhập giờ sinh, hoặc hãy chọn thẳng giờ chi.');
             const [hh, mi] = f.time.value.split(':').map(Number);
-            c = T.fromSolar({ d, m, y, hh: hh - (f.dst.checked ? 1 : 0), mi, tz: +f.tz.value, lon: +f.lon.value, male });
-          } else c = T.fromSolar({ d, m, y, hourBranch: hb, male });
+            c = T.fromSolar({ d, m, y, hh: hh - (f.dst.checked ? 1 : 0), mi, tz: +f.tz.value, lon: +f.lon.value, male, calTz: lich });
+          } else c = T.fromSolar({ d, m, y, hourBranch: hb, male, calTz: lich });
           c.inputSolar = [d, m, y];
         }
       } catch (e) { err.textContent = e.message; out.replaceChildren(); return; }
-      const qs = new URLSearchParams({ d: f.date.value, t: f.time.value, g: f.g.value, tz: f.tz.value, lon: f.lon.value, p: f.place.value, dst: f.dst.checked ? 1 : 0, ...(f.hb.value !== '' ? { hb: f.hb.value } : {}) });
+      const qs = new URLSearchParams({ d: f.date.value, t: f.time.value, g: f.g.value, tz: f.tz.value, lon: f.lon.value, p: f.place.value, dst: f.dst.checked ? 1 : 0, ...(f.hb.value !== '' ? { hb: f.hb.value } : {}), ...(lich ? { l: lich } : {}) });
       if (f.mode.value === 'dl') history.replaceState(null, '', `#/laso?${qs}`);
-      const lz = h('div');
-      out.replaceChildren(renderChart(c, starsDb), lz);
+      const lz = h('div'), ghi = [], [sd, sm, sy] = c.inputSolar, l7 = T.solar2lunar(sd, sm, sy, 7), l8 = T.solar2lunar(sd, sm, sy, 8), le = l7.day !== l8.day || l7.month !== l8.month;
+      if (le && sy < 1968) ghi.push(['Trước năm 1968 âm lịch ở Việt Nam đi theo UTC+8, nên ngày âm ở đây có thể lệch một ngày so với các trang chỉ dùng UTC+7.']);
+      if (le && sy >= 1968 && sy <= 1975) ghi.push([lich === 8 ? 'Đang dùng âm lịch miền Nam. ' : 'Quanh ngày này âm lịch miền Nam (1968–1975) lệch một ngày so với miền Bắc. ', h('button', { type: 'button', class: 'chip', onclick: () => { lich = lich === 8 ? null : 8; go(false); } }, lich === 8 ? 'Dùng lịch miền Bắc' : 'Sinh ở miền Nam: dùng lịch này')]);
+      if (c.lunar.leap) ghi.push([`Sinh tháng ${c.lunar.month} nhuận: an sao theo tháng ${c.m}, như Toàn Thư 2-0:3.`]);
+      if (c.ys === 6) ghi.push(['Tuổi Canh: Khôi ở Sửu, Việt ở Mùi theo Toàn Thư 2-0:28. Nhiều phần mềm Việt đặt ở Ngọ, Dần.']);
+      out.replaceChildren(renderChart(c, starsDb), ...ghi.map(x => h('p', { class: 'tv-hint' }, ...x)), lz);
       TC.luan(c).then(x => lz.replaceChildren(x), e => console.error(e));
       if (scroll) out.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }

@@ -67,11 +67,14 @@
     do { last = arc; i++; arc = getSunLongitude(getNewMoonDay(k + i, tz), tz); } while (arc !== last && i < 14);
     return i - 1;
   }
-  function solar2lunar(dd, mm, yy, tz = 7) {
+  // Múi giờ tính âm lịch: Việt Nam dùng lịch theo UTC+8 tới hết 1967, từ 1/1/1968 theo UTC+7 (Quyết định 121-CP).
+  // Miền Nam 1968–1975 vẫn theo UTC+8: truyền tz = 8.
+  const lichTz = y => y < 1968 ? 8 : 7;
+  function solar2lunar(dd, mm, yy, tz = lichTz(yy)) {
     const dayNumber = jdFromDate(dd, mm, yy);
-    const k = INT((dayNumber - 2415021.076998695) / 29.530588853);
-    let monthStart = getNewMoonDay(k + 1, tz);
-    if (monthStart > dayNumber) monthStart = getNewMoonDay(k, tz);
+    let k = INT((dayNumber - 2415021.076998695) / 29.530588853) + 1;
+    let monthStart = getNewMoonDay(k, tz);
+    while (monthStart > dayNumber) monthStart = getNewMoonDay(--k, tz);
     let a11 = getLunarMonth11(yy, tz), b11 = a11, lunarYear;
     if (a11 >= monthStart) { lunarYear = yy; a11 = getLunarMonth11(yy - 1, tz); }
     else { lunarYear = yy + 1; b11 = getLunarMonth11(yy + 1, tz); }
@@ -86,7 +89,7 @@
     if (lunarMonth >= 11 && diff < 4) lunarYear -= 1;
     return { day: lunarDay, month: lunarMonth, year: lunarYear, leap: lunarLeap, jd: dayNumber };
   }
-  function lunar2solar(lDay, lMonth, lYear, lLeap, tz = 7) {
+  function lunar2solar(lDay, lMonth, lYear, lLeap, tz = lichTz(lYear)) {
     let a11, b11;
     if (lMonth < 11) { a11 = getLunarMonth11(lYear - 1, tz); b11 = getLunarMonth11(lYear, tz); }
     else { a11 = getLunarMonth11(lYear, tz); b11 = getLunarMonth11(lYear + 1, tz); }
@@ -155,6 +158,7 @@
   };
   const BNAME = { M: "miếu", V: "vượng", D: "đắc", B: "bình", H: "hãm" };
   const CHINH = Object.keys(BRIGHT);
+  const CHINH_TT = ["Tử Vi","Thiên Cơ","Thái Dương","Vũ Khúc","Thiên Đồng","Liêm Trinh","Thiên Phủ","Thái Âm","Tham Lang","Cự Môn","Thiên Tướng","Thiên Lương","Thất Sát","Phá Quân"];
 
   /* ---------- An sao ----------
    * ys: can năm (0 = Giáp), yb: chi năm (0 = Tý), m: tháng âm (1–12), d: ngày âm, h: giờ chi (0 = Tý), male: bool */
@@ -185,7 +189,7 @@
     const trangsinh = {};
     ["Trường Sinh","Mộc Dục","Quan Đới","Lâm Quan","Đế Vượng","Suy","Bệnh","Tử","Mộ","Tuyệt","Thai","Dưỡng"]
       .forEach((n, i) => { trangsinh[w(ts0 + (forward ? i : -i))] = n; });
-    const kv = { 0: [1,7], 4: [1,7], 1: [0,8], 5: [0,8], 2: [11,9], 3: [11,9], 6: [6,2], 7: [6,2], 8: [3,5], 9: [3,5] }[ys];
+    const kv = { 0: [1,7], 4: [1,7], 6: [1,7], 1: [0,8], 5: [0,8], 2: [11,9], 3: [11,9], 7: [6,2], 8: [3,5], 9: [3,5] }[ys];   // Toàn Thư 2-0:28
     put(kv[0], "Thiên Khôi"); put(kv[1], "Thiên Việt");
     put(4 + (m - 1), "Tả Phù"); put(10 - (m - 1), "Hữu Bật");
     put(9 + (m - 1), "Thiên Hình"); put(1 + (m - 1), "Thiên Riêu"); put(1 + (m - 1), "Thiên Y");
@@ -246,16 +250,18 @@
       const r = hourBranch(solar.minutes); hb = r.branch; nextDay = r.nextDay;
       if (solar.dayShift) { const t = jdToDate(jdFromDate(d, m, y) + solar.dayShift); [d, m, y] = t; }
     }
-    let ld = solar2lunar(d, m, y, o.calTz != null ? o.calTz : 7);
-    if (nextDay) { const t = jdToDate(ld.jd + 1); ld = solar2lunar(t[0], t[1], t[2], o.calTz != null ? o.calTz : 7); }
+    const ctz = o.calTz != null ? o.calTz : lichTz(y);
+    let ld = solar2lunar(d, m, y, ctz);
+    if (nextDay) { const t = jdToDate(ld.jd + 1); ld = solar2lunar(t[0], t[1], t[2], ctz); }
     const ys = ((ld.year - 4) % 10 + 10) % 10, yb = ((ld.year - 4) % 12 + 12) % 12;
-    const c = chart(ys, yb, ld.month, ld.day, hb, o.male);
+    // Tháng nhuận an theo tháng sau (Toàn Thư 2-0:3)
+    const c = chart(ys, yb, ld.leap ? ld.month % 12 + 1 : ld.month, ld.day, hb, o.male);
     c.lunar = ld; c.solarMinutes = solar ? solar.minutes : null; c.tyNextDay = nextDay;
     c.dayPillar = (() => { const x = (ld.jd + 49) % 60; return [x % 10, x % 12]; })();
     return c;
   }
 
-  const api = { BR, ST, CUNG, TUHOA, HOA_KIND, BRIGHT, BNAME, CHINH, chart, fromSolar, solar2lunar, lunar2solar,
+  const api = { BR, ST, CUNG, TUHOA, HOA_KIND, BRIGHT, BNAME, CHINH, CHINH_TT, chart, fromSolar, solar2lunar, lunar2solar, lichTz,
                 jdFromDate, jdToDate, solarTime, hourBranch, equationOfTime, napamName, sexagenary };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TuVi = api;
 })(typeof window !== 'undefined' ? window : this);

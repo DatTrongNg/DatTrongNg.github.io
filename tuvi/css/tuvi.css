@@ -708,3 +708,16 @@ ul.l-vi li::before { content: ''; position: absolute; left: .1rem; top: .72em; w
 .sua-row { display: grid; grid-template-columns: 1fr auto; gap: .1rem .8rem; padding: .7rem 0; border-bottom: 1px solid var(--border); text-decoration: none; color: var(--dark); font-size: .92rem; line-height: 1.5; }
 .sua-row .zh { grid-column: 1; } .sua-row .src { grid-column: 2; grid-row: 1; margin: 0; padding: 0 .3rem; align-self: start; }
 @media (max-width: 560px) { .sg { grid-template-columns: repeat(6, 1fr); } .tt-grid { grid-template-columns: repeat(3, 1fr); } }
+
+/* ---------- luận từng bước ---------- */
+.hg-t { background: var(--green); color: #fff; } .hg-r { background: var(--green-muted); color: var(--green-dark); } .hg-h { background: #fbeae6; color: #9b2c1a; }
+.vach { position: relative; display: inline-block; width: 5.2rem; height: .5rem; border-radius: 9px; background: var(--border); flex: none; align-self: center; }
+.vach i { position: absolute; top: 0; height: 100%; border-radius: 9px; background: var(--mid); opacity: .35; }
+.vach b { position: absolute; top: 50%; width: .62rem; height: .62rem; margin: -.31rem 0 0 -.31rem; border-radius: 50%; background: #8a6a1f; box-shadow: 0 0 0 2px var(--paper); }
+.vach .v0, .vach .v1 { background: #b5432c; } .vach .v3, .vach .v4 { background: var(--green); }
+.dg { display: grid; grid-template-columns: 4.6rem minmax(5rem, 14rem) auto; gap: .7rem; align-items: center; } .dg .vach { width: 100%; }
+.dg-r { margin-left: auto; display: inline-flex; gap: .6rem; align-items: center; } .tc-row > summary .dg-r .mu { margin-left: 0; min-width: 6.4rem; }
+.hc { margin: .4rem 0 .4rem 1.1rem; font-size: .93rem; display: grid; gap: .3rem; } .qh { display: grid; grid-template-columns: 5.6rem 1fr; gap: .6rem; }
+.vt td { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; } .vt th:first-child { text-align: left; white-space: nowrap; font-weight: 500; }
+.luan .row { margin: .6rem 0; } .luan .ai p { margin: .7rem 0; line-height: 1.6; } .luan .tc-ta { min-height: 7rem; }
+@media (max-width: 480px) { .vt td, .vt th { padding: .28rem .3rem; font-size: .82rem; } .qh { grid-template-columns: 4.7rem 1fr; } .dg-r .vach { display: none; } .tc-row > summary .dg-r .mu { min-width: 0; } }
