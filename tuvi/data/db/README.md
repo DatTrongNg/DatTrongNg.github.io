@@ -11,6 +11,7 @@ Nguồn: *Tử Vi Đẩu Số Toàn Thư* (bản Wikisource, CC BY-SA), dịch b
 | `diem.json` | Các quy ước sách không cho đủ dữ liệu để học: Tuần, Triệt, vô chính diệu, kẹp, vận | |
 | `dao.json` | 40 bảng vector học lại từ câu sách lấy mẫu lại, để biết mức của một cung có chắc không | |
 | `phanvi.json` | Mốc phân vị của từng cung, từng chiều, đại vận, tầm vóc; tính từ 60.000 lá ngẫu nhiên | |
+| `phu.json` | Chữ Hán, lời dịch, lời chú của mọi dòng sách được dẫn; tạo bằng `node tuvi/tools/phu.js`, chạy lại khi sửa bản dịch | |
 | `bosao.json` | Các bộ sao để liệt kê hội chiếu | |
 | `dosang.json` | Độ sáng: bảng của trang và bảng Toàn Thư | [csv](csv/dosang.csv) |
 | `sao.json` | Ngũ hành, hóa khí, ý nghĩa từng sao | [csv](csv/sao.csv) |

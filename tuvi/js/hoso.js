@@ -44,24 +44,44 @@
     const A = Object.values(g).filter(z => Math.abs(z.d) >= .25); return [A.filter(z => z.d > 0).sort((a, b) => b.d - a.d).slice(0, tru), A.filter(z => z.d < 0).sort((a, b) => a.d - b.d).slice(0, tru)];
   }
 
-  /* Bước 9. Hồ sơ gọn cho AI: chỉ gồm điều máy đã tính. */
+  /* Thứ tự xem theo sách: trước rõ cách cục (1-9:1), rồi Mệnh, Thân, tam phương, Phúc Đức (3-0:1–4), sau mới tới các cung khác (3-0:6–7). */
+  const THUTU = ['Mệnh', 'Thiên Di', 'Tài Bạch', 'Quan Lộc', 'Phúc Đức', 'Phụ Mẫu', 'Phu Thê', 'Tử Tức', 'Điền Trạch', 'Tật Ách', 'Huynh Đệ', 'Nô Bộc'];
+const NANG = /chết|yểu|tử vong|tàn tật|khắc|dâm|hạ tiện|gian tà|(?<!\p{L})(hèn|kỹ|mù|tù tội|trộm|góa|tang)(?!\p{L})|ăn mày|tôi tớ|hình thương|thương hình/iu, SOCON = /(?<!\p{L})(một|hai|ba|bốn|năm|sáu|bảy|tám|chín)( (hoặc|đến|tới))?( (một|hai|ba|bốn|năm|sáu|bảy))? (trai|gái|con|anh em|người)(?!\p{L})/iu;
+  /* Câu sách dùng được cho một cung: bỏ lời nặng, số con, số anh em. */
+  const locCau = n => n.cau.slice().sort((a, b) => b.w - a.w).filter(q => q.r !== 'sao' && !q.dem && !NANG.test(q.t) && !(['Tử Tức', 'Huynh Đệ'].includes(n.ten) && SOCON.test(q.t)));
+  /* Lời phú của một cách: bỏ vế nặng, vế nói sao khác; chữ Hán đi theo đúng vế khi chia được. */
+  function phuCach(z, db, toida = 2) {
+    const SAO = JSON.stringify(z.r.dk).match(/[\p{Lu}][\p{L}]+ [\p{Lu}][\p{L}]+/gu) || [], tu = [...new Set(SAO)].filter(s => CHINH.has(s) || /Xương|Khúc|Phù|Bật|Khôi|Việt|Tồn|Mã|Dương|La|Tinh|Không|Kiếp|Hóa/.test(s)).map(s => s.split(' ')[1]);
+    const R = z.r.ref.filter(r => db.phu[r]).map((r, i) => {
+      const [zh, vi, chu] = db.phu[r], V = vi.split(/;\s*/), Z = zh.replace(/[。.]\s*$/, '').split(/[，；。]\s*/), hop = v => !NANG.test(v) && (V.length < 2 || tu.some(t => v.includes(t)) || v.toLowerCase().includes(z.r.ten.toLowerCase()));
+      let giu = V.map(hop); if (V.length > 1 && !giu.some(Boolean)) giu = V.map(v => !NANG.test(v));
+      const du = giu.every(Boolean), vv = V.filter((_, k) => giu[k]).join('; ');
+      return { r, zh: /见前批注/.test(zh) ? '' : du ? zh : Z.length === V.length ? Z.filter((_, k) => giu[k]).join('，') : '', vi: vv && (du ? vv : vv.replace(/[.]$/, '') + ' …'), chu: chu && !NANG.test(chu) ? chu : '', i: i + (/见前批注/.test(zh) ? 10 : 0) };
+    }).filter(x => x.vi).sort((a, b) => a.i - b.i);
+    return R.slice(0, toida);
+  }
+
+  /* Bước 9. Hồ sơ gọn cho AI: chỉ gồm điều máy đã tính, xếp theo thứ tự xem của sách; mức và xếp hạng để cuối. */
   function hoSo(c, db, o = {}, k = chay(c, db, o)) {
-    const O = [], tru = o.cau || 2, l = c.lunar, ref = z => ` [${z}]`;
+    const O = [], tru = o.cau || 3, l = c.lunar, ref = z => ` [${z}]`, theo = Object.fromEntries(k.cung.map(n => [n.ten, n]));
     O.push(`LÁ SỐ: ${c.male ? 'Nam' : 'Nữ'} ${ST[c.ys]} ${BR[c.yb]}, ${l && l.day ? `${l.day}/${l.month}${l.leap ? ' nhuận' : ''}` : `${c.d}/${c.m}`} âm, giờ ${BR[c.h]}. ${c.banMenh}, ${c.cucName}. Thân cư ${c.cung[c.than]}. Tuần ${c.tuan.map(i => BR[i]).join('-')}, Triệt ${c.triet.map(i => BR[i]).join('-')}.`);
-    O.push('Mức = phân vị so với 60.000 lá ngẫu nhiên, tính bằng bảng học từ Toàn Thư; trong ngoặc là khoảng dao động. Đây là ý của sách, không phải dự báo đời thật.');
-    O.push('', 'TỔNG', `Tầm vóc: ${muc(k.chac.tamvoc)}. ` + L.CHIEU.map(n => `${n}: ${muc(k.chac.chieu[n])}`).join('. ') + '.');
-    O.push(`Bậc của Mệnh theo sách (chỉ xét Mệnh và ba cung chiếu; tầm vóc xét thêm Thân, Phúc Đức): ${bacChu(k.bac)}: ${k.bac.ly}${k.bac.nguon.map(ref).join('')}.`);
-    O.push('Xếp hạng cung: ' + k.hang.map(z => `${z.ten} ${z.pv}`).join(' > ') + '.');
-    O.push('Cách cục: ' + (k.cach.map(z => `${z.r.ten} ở ${z.ten} (${z.hang ? z.hang + ' cách' : 'tạp cách'}${z.muc ? ', ' + z.muc : ''}): ${z.r.y}${ref(z.r.ref[0])}`).join(' | ') || 'không có cách nào đủ điều kiện.'));
-    O.push('', 'TỪNG CUNG (M miếu, V vượng, D đắc, B bình, H hãm)');
-    for (const n of k.cung) {
-      const h = n.hoi, [len, xuong] = keo(n, 3), f = z => `${z.s}${z.o === 'tại cung' || z.o === 'cách cục' ? '' : ` (${z.o}${z.o === 'giáp' ? '' : ' ' + c.cung[z.q]})`} ${so(z.d)}`, cau = n.cau.slice().sort((a, b) => b.w - a.w).filter(q => q.r !== 'sao' && !q.dem).slice(0, tru);
-      O.push(`- ${n.ten} ${n.chi}: ${sao(n.sao)}. Mức ${muc(n.muc)}.`);
+    O.push('', '1. CÁCH CỤC');
+    k.cach.forEach(z => O.push(`- ${z.r.ten} ở ${z.ten} (${z.hang ? z.hang + ' cách' : 'tạp cách'}${z.muc ? ', ' + z.muc : ''}): ${z.r.y}${phuCach(z, db).map(q => ` Phú: “${q.vi}”${q.chu ? ` Chú: ${q.chu}` : ''}${ref(q.r)}`).join('') || ref(z.r.ref[0])}`));
+    if (!k.cach.length) O.push('Không có cách nào đủ điều kiện.');
+    O.push('', '2. TỪNG CUNG, theo thứ tự xem của sách (M miếu, V vượng, D đắc, B bình, H hãm)');
+    O.push(`Bậc của Mệnh theo sách: ${bacChu(k.bac)}: ${k.bac.ly}${k.bac.nguon.map(ref).join('')}.`);
+    for (const ten of THUTU) {
+      const n = theo[ten], h = n.hoi, [len, xuong] = keo(n, 3), f = z => `${z.s}${z.o === 'tại cung' || z.o === 'cách cục' ? '' : ` (${z.o}${z.o === 'giáp' ? '' : ' ' + c.cung[z.q]})`}`, cau = locCau(n).slice(0, tru);
+      O.push(`- ${n.ten}${c.cung[c.than] === ten ? ' (Thân)' : ''} ${n.chi}: ${sao(n.sao)}.`);
+      if (cau.length) O.push('  Phú: ' + cau.map(q => (q.muon ? '(mượn cung đối) ' : '') + (q.hop ? (q.hop > 0 ? '(hợp can năm) ' : '(kém can năm) ') : '') + (n.ten === 'Mệnh' && !q.tinh ? '' : q.s + ': ') + q.t + ref(q.r)).join(' | '));
       O.push(`  Xung ${h.xung.cung}, tam hợp ${h.tam.map(z => z.cung).join(' và ')}, nhị hợp ${h.nhi.cung}.${h.bo.length ? ' Bộ đủ: ' + h.bo.filter(b => b.loai !== 'phụ').map(b => `${b.ten} (${b.kieu})`).join(', ') + '.' : ''}${h.giap.cap.length ? ' Kẹp: ' + h.giap.cap.map(a => a.join('–')).join(', ') + '.' : ''}`.replace(' Bộ đủ: .', ''));
-      O.push(`  Kéo lên: ${len.map(f).join(', ') || 'không có gì đáng kể'}. Kéo xuống: ${xuong.map(f).join(', ') || 'không có gì đáng kể'}.`);
-      if (cau.length) O.push('  Sách: ' + cau.map(q => (q.muon ? '(mượn cung đối) ' : '') + (q.hop ? (q.hop > 0 ? '(hợp can năm) ' : '(kém can năm) ') : '') + (n.ten === 'Mệnh' ? '' : q.s + ': ') + q.t + ref(q.r)).join(' | '));
+      O.push(`  Được đỡ bởi: ${len.map(f).join(', ') || 'không có gì đáng kể'}. Bị vướng bởi: ${xuong.map(f).join(', ') || 'không có gì đáng kể'}.`);
     }
-    O.push('', 'ĐẠI VẬN'); k.van.van.forEach((v, i) => O.push(`- ${v.tu}–${v.den} tuổi, cung ${v.cung}: ${sao(k.cung.find(n => n.p === v.p).sao)}. Hóa Lộc ${v.loc}, Hóa Kỵ ${v.ky}. Mức ${muc(k.chac.van[i])}.${v.cach.length ? ' ' + v.cach.map(r => r.ten).join(', ') + '.' : ''}`));
+    O.push('', '3. ĐẠI VẬN'); k.van.van.forEach(v => O.push(`- ${v.tu}–${v.den} tuổi, cung ${v.cung}: ${sao(theo[v.cung].sao)}. Hóa Lộc ${v.loc}, Hóa Kỵ ${v.ky}.${L.phuTinh(c, db, v.p, 'van').map(q => ` Phú: “${q.t}”${ref(q.r)}`).join('')}${v.cach.length ? ' ' + v.cach.map(r => r.ten).join(', ') + '.' : ''}`));
+    O.push('', '4. XẾP HẠNG (chỉ dùng ở "xephang"). Mức = phân vị so với 60.000 lá ngẫu nhiên, trong ngoặc là khoảng dao động: sách khen tới đâu, không phải dự báo đời thật.');
+    O.push(`Tầm vóc: ${muc(k.chac.tamvoc)}. ` + L.CHIEU.map(n => `${n}: ${muc(k.chac.chieu[n])}`).join('. ') + '.');
+    O.push('Cung: ' + k.hang.map(z => `${z.ten} ${muc(theo[z.ten].muc)}`).join(' > ') + '.');
+    O.push('Đại vận: ' + k.van.van.map((v, i) => `${v.tu}–${v.den} ${muc(k.chac.van[i])}`).join('; ') + '.');
     return O.join('\n');
   }
 
@@ -69,10 +89,10 @@
   const LOI = `Bạn viết lời bình cho một lá số tử vi. Mọi việc an sao, xét cách, tính điểm, xếp hạng đã xong ở HỒ SƠ bên dưới. Việc của bạn chỉ là diễn đạt lại cho dễ hiểu.
 Quy tắc:
 1. Chỉ dùng sao, cách, mức, câu sách có trong hồ sơ. Không an thêm sao, không đổi mức, không thêm cách.
-2. Mỗi cung 2–3 câu: nói mức, rồi nói vì đâu (dựa vào "Kéo lên", "Kéo xuống", bộ sao, câu sách), rồi một gợi ý thực tế.
-3. Cung ghi "chưa rõ" hoặc "hơi dao động" thì nói nhẹ tay.
+2. Mỗi cung 2–4 câu: dẫn câu phú trong hồ sơ trước, giải câu ấy ứng vào lá này ra sao, rồi nói sao nào đỡ, sao nào vướng, cuối cùng một gợi ý thực tế. Không nêu điểm, mức hay cộng trừ ở phần cung và phần cách cục.
+3. Mức và thứ hạng chỉ nói ở "xephang". Chỗ ghi "chưa rõ" hoặc "hơi dao động" thì nói nhẹ tay.
 4. Không nói chuyện chết chóc, bệnh cụ thể, số con, khắc vợ khắc chồng, tai họa. Không khẳng định tương lai.
-5. Trả về đúng một JSON: {"tongquan": "...", "xephang": "...", "cung": {"Mệnh": "...", "Phụ Mẫu": "...", ...đủ 12 cung}, "daivan": {"<tuổi đầu>–<tuổi cuối>": "...", ...}}`;
+5. Trả về đúng một JSON: {"tongquan": "...", "cung": {"Mệnh": "...", "Thiên Di": "...", ...đủ 12 cung}, "daivan": {"<tuổi đầu>–<tuổi cuối>": "...", ...}, "xephang": "..."}`;
   const choAI = (c, db, o) => LOI + '\n\nHỒ SƠ\n' + hoSo(c, db, o);
 
   /* Bước 11. Soát lời AI bằng máy: sao phải có mặt và đúng chỗ, mức phải khớp, câu trong ngoặc kép phải có trong hồ sơ, không có lời kiêng. */
@@ -96,6 +116,6 @@ Quy tắc:
     return { dat: !loi.length, loi: [...new Set(loi)] };
   }
 
-  const api = { hoiChieu, chay, xepHang, hoSo, choAI, soat, keo, LOI };
+  const api = { hoiChieu, chay, xepHang, hoSo, choAI, soat, keo, LOI, THUTU, phuCach, locCau };
   if (node) module.exports = api; else root.HoSo = api;
 })(typeof window !== 'undefined' ? window : this);

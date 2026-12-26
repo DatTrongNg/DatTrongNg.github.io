@@ -11,6 +11,10 @@ for (const e of [...db.sao_cung, ...db.menh_chi]) sai(ref(e.r), `câu ${e.t.slic
 // lịch: đi rồi về, các mốc đã biết
 for (const [d, m, y, k] of [[17, 2, 2026, '1/1'], [29, 1, 2025, '1/1'], [10, 2, 2024, '1/1'], [29, 1, 1968, '1/1'], [19, 4, 1939, '30/2']]) { const l = T.solar2lunar(d, m, y); sai(`${l.day}/${l.month}` === k, `lịch ${d}/${m}/${y}: ${l.day}/${l.month}, đúng là ${k}`); }
 { const l = T.solar2lunar(29, 1, 1968, 8); sai(l.day === 30 && l.month === 12, 'Tết Mậu Thân theo lịch miền Nam'); }
+// lời phú: bảng phu.json khớp với sách, cách nào cũng dẫn được lời
+{ for (const [r, [zh]] of Object.entries(db.phu)) { const [a, i] = r.split(':'), l = JSON.parse(fs.readFileSync(path.join(__dirname, `../data/books/toan-thu/toan-thu-${a}.json`))).lines[+i], q = l.vi.split(/\s*—\s*Chú:\s*/); sai((l.zh || l.h).trim() === zh && q[0].trim() === db.phu[r][1], `phu.json cũ ở ${r}: chạy lại tools/phu.js`); }
+  for (const e of [...db.sao_cung, ...db.menh_chi]) sai(db.phu[e.r], `phu.json thiếu ${e.r}`);
+  for (const e of [...db.phutinh.menh, ...db.phutinh.van]) sai(db.phu[e.r] && db.phu[e.r][1].includes(e.t), `phutinh.json: “${e.t}” không đúng chữ ở ${e.r}`); }
 // nơi sinh: mã không trùng, múi giờ nào cũng tra được, các lần đổi giờ ở Việt Nam, giờ mùa hè, tìm không dấu
 { const ds = N.nap(JSON.parse(fs.readFileSync(path.join(__dirname, '../data/noisinh.json')))), noi = t => N.tim(ds, t, 1)[0]; sai(new Set(ds.map(p => p.id)).size === ds.length, 'nơi sinh: trùng mã');
   for (const p of ds) { const o = N.lech(p, 1990, 1, 15); sai(Number.isFinite(o) && Math.abs(o / 60 - p.kinh / 15) < 4 || Math.abs(Math.abs(o / 60 - p.kinh / 15) - 24) < 4, `nơi sinh ${N.nhan(p)}: kinh độ ${p.kinh} mà múi giờ ${o / 60}`); sai(N.theoMa(ds, p.id) === p, `nơi sinh ${p.id}: tra mã sai`); }

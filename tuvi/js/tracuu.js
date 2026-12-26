@@ -130,21 +130,23 @@
     async function luan(c) {
       const D = await db(), nam = new Date().getFullYear(), mk = g => Object.assign(T.chart(c.ys, c.yb, c.m, c.d, g, c.male), { lunar: c.lunar });
       const o = { mk, tuNam: nam, denNam: nam + 12 }, k = H.chay(c, D, o), dong = (ten, z) => h('div', { class: 'dg' }, h('span', null, ten), vach(z), muc(z));
-      const cach = k.cach.length ? k.cach.map(z => h('div', { class: 'cc' }, h('div', null, h('b', null, z.r.ten), hang(z.hang), h('span', { class: 'tc-sub' }, z.ten + (z.muc ? ' · ' + z.muc : ''))), h('div', { class: 'tv-card-d' }, z.r.y, z.note && z.note.length ? ` (${z.note.join('; ')})` : '', ' ', ...z.r.ref.slice(0, 2).flatMap((x, i) => [i ? ' ' : '', src(x)])))) : [h('p', { class: 'muted' }, 'Không có cách nào đủ điều kiện.')];
+      const phu = q => h('blockquote', { class: 'phu' }, q.zh ? h('span', { class: 'phu-h', lang: 'zh' }, q.zh) : null, h('span', null, q.vi, ' ', src(q.r)), q.chu ? h('span', { class: 'phu-c' }, h('b', null, 'Chú: '), q.chu) : null);
+      const cach = k.cach.length ? k.cach.map(z => { const P = H.phuCach(z, D); return h('div', { class: 'cc' }, h('div', null, h('b', null, z.r.ten), hang(z.hang), h('span', { class: 'tc-sub' }, z.ten + (z.muc ? ' · ' + z.muc : ''))), ...P.map(phu), h('div', { class: 'tv-card-d' }, h('b', null, 'Giải: '), z.r.y, z.note && z.note.length ? ` Ở lá này: ${z.note.join('; ')}.` : '', P.length ? null : h('span', null, ' ', src(z.r.ref[0])))); }) : [h('p', { class: 'muted' }, 'Không có cách nào đủ điều kiện.')];
       const hong = L.cachCuc(c, D, { tatCa: true }).filter(z => !z.dat);
       const sao = z => { const a = [...(z.chinh.length ? z.chinh : ['vô chính diệu']), ...z.phu, ...z.kv]; return a.join(', '); };
       const qh = (ten, z) => h('div', { class: 'qh' }, h('span', { class: 'muted' }, ten), h('span', null, h('b', null, z.cung), ` (${z.chi}): `, sao(z)));
-      const cung = (n, i) => {
-        const t = n.hoi, d = n.diem, [len, xuong] = H.keo(n, 4), kg = a => a.length ? a.flatMap((z, j) => [j ? ', ' : '', z.s, z.o === 'tại cung' || z.o === 'cách cục' ? '' : ` (${z.o === 'giáp' ? 'kẹp' : z.o})`, ' ', h('span', { class: z.d > 0 ? 'cong' : 'tru' }, so(z.d))]) : ['không có gì đáng kể'];
-        const phan = [['bản cung', d.ban], ['xung chiếu', d.xung], ['tam hợp', d.tam], ['nhị hợp', d.nhi], ['kẹp', d.giap], ['cách cục', d.cach], ['bù theo lời sách', d.bu]].filter(z => Math.abs(z[1]) >= .05);
-        return h('details', { class: 'tc-row' }, h('summary', null, h('b', null, `${i + 1}. ${n.ten}`), h('span', { class: 'tc-sub' }, n.sao.chinh.map(s => s.replace(/\(.*?\)/, '').replace(/·.*/, '')).join(', ') || 'vô chính diệu'), h('span', { class: 'dg-r' }, vach(n.muc), muc(n.muc))),
+      const cung = n => {
+        const t = n.hoi, [len, xuong] = H.keo(n, 4), kg = a => a.length ? a.map(z => z.s + (z.o === 'tại cung' || z.o === 'cách cục' ? '' : ` (${z.o === 'giáp' ? 'kẹp' : z.o})`)).join(', ') : 'không có gì đáng kể';
+        const sach = H.locCau(n), tinh = n.cau.filter(q => q.r === 'sao'), an = (n.cau.an || 0) + n.cau.length - sach.length - tinh.length, han = [...new Set(sach.map(q => q.r))].filter(r => D.phu[r]), laThan = c.cung[c.than] === n.ten;
+        return h('details', { class: 'tc-row', open: n.ten === 'Mệnh' }, h('summary', null, h('b', null, n.ten + (laThan ? ' (Thân)' : '')), h('span', { class: 'tc-sub' }, n.sao.chinh.map(s => s.replace(/\(.*?\)/, '').replace(/·.*/, '')).join(', ') || 'vô chính diệu')),
           h('p', { class: 'tv-hint' }, D.cung.find(x => x.ten === n.ten).hoi),
+          sach.length ? h('div', null, ...sach.map(q => h('blockquote', { class: 'phu' }, h('span', null, n.ten === 'Mệnh' && !q.tinh ? '' : h('b', null, q.s + ': '), q.t, '. ', src(q.r)), h('span', { class: 'phu-c' }, h('b', null, 'Ứng: '), q.muon ? 'cung không có chính tinh, mượn cung đối: ' : '', q.u, q.hop ? (q.hop > 0 ? ', hợp can năm' : ', kém can năm') : '')))) : h('p', { class: 'muted' }, an ? 'Câu sách ứng với cung này đều thuộc loại không dẫn (xem cuối mục).' : 'Sách không có câu nào khớp.'),
+          han.length ? h('details', { class: 'phu-n' }, h('summary', null, 'Nguyên văn chữ Hán'), ...han.map(r => h('p', { class: 'phu-h', lang: 'zh' }, D.phu[r][0], ' ', src(r)))) : null,
+          tinh.length ? h('p', null, ...tinh.flatMap((q, j) => [j ? ' ' : '', q.t + '.'])) : null,
           h('div', { class: 'hc' }, qh('Bản cung', t.ban), qh('Xung chiếu', t.xung), ...t.tam.map(z => qh('Tam hợp', z)), qh('Nhị hợp', t.nhi), t.giap.cap.length ? h('div', { class: 'qh' }, h('span', { class: 'muted' }, 'Kẹp hai bên'), h('span', null, t.giap.cap.map(a => a.join(' và ')).join('; '))) : null),
           t.bo.length ? h('p', null, h('b', null, 'Bộ đủ sao: '), ...t.bo.flatMap((b, j) => [j ? ', ' : '', h('span', { class: b.loai === 'sát' ? 'tru' : b.loai === 'cát' ? 'cong' : null, title: b.nghia }, b.ten), ` (${b.kieu})`])) : null,
-          h('p', null, h('b', null, 'Kéo lên: '), ...kg(len)), h('p', null, h('b', null, 'Kéo xuống: '), ...kg(xuong)),
-          h('p', { class: 'tv-hint' }, 'Điểm theo nguồn: ', phan.map(([a, x]) => `${a} ${so(x)}`).join(' · ')),
-          n.cau.length ? h('ul', { class: 'tc-list' }, ...n.cau.slice().sort((a, b) => b.w - a.w).map(q => h('li', null, q.muon ? h('span', { class: 'muted' }, 'Mượn cung đối: ') : null, q.hop ? h('span', { class: q.hop > 0 ? 'cong' : 'tru' }, q.hop > 0 ? 'Hợp can năm: ' : 'Kém can năm: ') : null, h('span', { class: 'muted' }, n.ten === 'Mệnh' ? '' : q.s + ': '), q.t, ' ', q.r === 'sao' ? null : src(q.r)))) : h('p', { class: 'muted' }, 'Sách không có câu nào khớp.'),
-          n.cau.an ? h('p', { class: 'tv-hint' }, `${n.cau.an} lời nặng của sách cổ đã ẩn.`) : null);
+          h('p', null, h('b', null, 'Được đỡ bởi: '), kg(len)), h('p', null, h('b', null, 'Bị vướng bởi: '), kg(xuong)),
+          an ? h('p', { class: 'tv-hint' }, `${an} câu về số con, số anh em hoặc lời nặng của sách cổ đã ẩn.`) : null);
       };
       const theo = Object.fromEntries(k.cung.map(n => [n.ten, n])), nb = k.van.nams.filter(y => Math.abs(y.nhan) === 2);
       // bước cuối: AI
@@ -154,18 +156,27 @@
           ...(j && r.dat ? [h('p', null, j.tongquan), ...T.CUNG.map(n => h('p', null, h('b', null, n + '. '), j.cung[n])), ...Object.entries(j.daivan || {}).map(([a, b]) => h('p', null, h('b', null, `${a} tuổi. `), b)), j.xephang ? h('p', null, j.xephang) : null].filter(Boolean) : [])); };
       const n1 = h('button', { class: 'tv-btn', type: 'button', onclick: () => chep(n1, H.choAI(c, D, o)) }, 'Chép hồ sơ cho AI'), n2 = h('button', { class: 'tv-btn ghost', type: 'button', onclick: soat }, 'Soát lời AI');
       return h('section', { class: 'luan' }, h('h2', { class: 'section-title' }, 'Luận theo sách'),
-        h('p', { class: 'tv-hint' }, 'Máy tính hết từng bước bằng bảng, không dùng AI. Số là phân vị so với 60.000 lá ngẫu nhiên: sách khen tới đâu, không phải dự báo đời thật. Dải mờ là khoảng dao động khi học lại bảng 40 lần. ', h('a', { href: '#/tra-cuu/diem' }, 'Bảng điểm'), ' · ', h('a', { href: '#/tra-cuu/quytrinh' }, 'Quy trình và các phép thử')),
-        h('div', { class: 'tm' }, dong('Tầm vóc', k.chac.tamvoc), ...CHIEU.map(n => dong(n, k.chac.chieu[n]))),
-        h('p', null, 'Bậc của Mệnh theo sách: ', h('b', null, k.bac.bac), k.bac.vet.length ? `, có vết (${k.bac.vet.join(', ')})` : '', `. ${k.bac.ly[0].toUpperCase()}${k.bac.ly.slice(1)}. `, ...k.bac.nguon.flatMap(z => [src(z), ' '])),
-        h('p', { class: 'tv-hint' }, 'Bậc chỉ hỏi Mệnh và ba cung chiếu có đủ điều kiện hay không. Tầm vóc cân nặng nhẹ từng sao và xét thêm Thân, Phúc Đức, nên hai thứ có thể lệch nhau.'),
-        h('h3', null, 'Cách cục'), ...cach,
+        h('p', { class: 'tv-hint' }, 'Đọc theo thứ tự sách dặn: rõ cách cục trước ', src('1-9:1'), ', rồi Mệnh, Thân, tam phương, Phúc Đức ', src('3-0:1'), ', sau mới tới các cung khác. Mỗi chỗ dẫn lời phú rồi giải vì sao ứng vào lá này. Xếp hạng để sau cùng. ', h('a', { href: '#/tra-cuu/quytrinh' }, 'Quy trình và các phép thử')),
+        h('h3', null, '1. Cách cục'), ...cach,
         hong.length ? h('details', { class: 'tc-row' }, h('summary', null, `Cách không được tính (${hong.length})`), h('ul', null, ...hong.map(z => h('li', null, `${z.r.ten} ở ${z.ten}: ${z.r.nghi ? 'sách tự mâu thuẫn' : z.ly}`)))) : null,
-        h('h3', null, 'Mười hai cung, xếp từ cao xuống thấp'), h('p', { class: 'tv-hint' }, 'Bấm vào cung để xem xung chiếu, tam hợp, nhị hợp và điểm từ đâu ra.'), ...k.hang.map((z, i) => cung(theo[z.ten], i)),
-        h('h3', null, 'Đại vận'), h('div', { class: 'tbl-wrap' }, h('table', { class: 'tv-table' }, h('thead', null, h('tr', null, ...['Tuổi', 'Cung', 'Mức', 'Hóa Lộc', 'Hóa Kỵ'].map(x => h('th', null, x)))), h('tbody', null, ...k.van.van.map((v, i) => h('tr', null, h('td', null, `${v.tu}–${v.den}`), h('td', null, v.cung), h('td', null, muc(k.chac.van[i])), h('td', null, v.loc), h('td', null, v.ky)))))),
+        h('h3', null, '2. Mệnh' + (c.than === c.menh ? ' và Thân' : '')),
+        h('p', null, 'Bậc của Mệnh theo sách: ', h('b', null, k.bac.bac), k.bac.vet.length ? `, có vết (${k.bac.vet.join(', ')})` : '', `. ${k.bac.ly[0].toUpperCase()}${k.bac.ly.slice(1)}. `, ...k.bac.nguon.flatMap(z => [src(z), ' '])), cung(theo['Mệnh']),
+        c.than === c.menh ? null : h('p', { class: 'tv-hint' }, `Thân cư ${c.cung[c.than]}: sách dặn xem Thân ngay sau Mệnh, nên đọc cung ấy trước. `, src('3-0:2')),
+        h('h3', null, '3. Tam phương: Thiên Di, Tài Bạch, Quan Lộc'), ...H.THUTU.slice(1, 4).map(n => cung(theo[n])),
+        h('h3', null, '4. Phúc Đức'), cung(theo['Phúc Đức']),
+        h('h3', null, '5. Các cung còn lại'), ...H.THUTU.slice(5).map(n => cung(theo[n])),
+        h('h3', null, '6. Đại vận'), ...k.van.van.map(v => h('div', { class: 'cc' }, h('div', null, h('b', null, `${v.tu}–${v.den} tuổi: ${v.cung}`), h('span', { class: 'tc-sub' }, c.chinh[v.p].join(', ') || 'vô chính diệu')),
+          ...L.phuTinh(c, D, v.p, 'van').map(q => h('blockquote', { class: 'phu' }, h('span', null, q.t, '. ', src(q.r)), h('span', { class: 'phu-c' }, h('b', null, 'Ứng: '), q.muon ? 'mượn cung đối, ' : '', q.u))),
+          h('div', { class: 'tv-card-d' }, `Trong mười năm này ${v.loc} Hóa Lộc, ${v.ky} Hóa Kỵ.`, v.cach.length ? ' ' + v.cach.map(r => r.ten).join(', ') + '.' : ''))),
         h('p', null, `Năm có cả ba lớp cùng chiều, ${nam}–${nam + 12}: `, nb.length ? nb.map(y => `${y.y} (${y.nhan > 0 ? 'thuận' : 'nghịch'}, Thái Tuế ở ${y.thaitue})`).join('; ') : 'không có', `. Lá ngẫu nhiên cũng có khoảng ${D.phanvi.nam.ba}% số năm như vậy.`),
-        h('h3', null, 'Giờ sinh có chắc không?'), h('p', { class: 'tv-hint' }, 'Lệch một giờ là ra lá số khác. Nếu giờ sinh chỉ nhớ áng chừng, hãy tìm giấy khai sinh; đừng chọn lá đẹp hơn, cũng đừng dò theo chuyện đã qua.'),
-        h('div', { class: 'tbl-wrap' }, h('table', { class: 'tv-table' }, h('thead', null, h('tr', null, ...['Giờ', 'Mệnh', 'Thân cư', 'Tầm vóc'].map(x => h('th', null, x)))), h('tbody', null, ...k.gio.map((g, i) => h('tr', { class: i === 1 ? 'now' : null }, h('td', null, g.gio), h('td', null, `${g.menh}: ${g.sao}`), h('td', null, g.than), h('td', null, `${L.MUC(g.pv)} `, h('span', { class: 'mu-c' }, String(g.pv)))))))),
-        h('h3', null, 'Bước cuối: nhờ AI bình'), h('p', { class: 'tv-hint' }, 'Hồ sơ gồm sao, cách, bộ chiếu, điểm và câu sách đã tính ở trên, kèm lời dặn không được thêm sao hay đổi mức. Đưa cho AI nào cũng được, rồi dán câu trả lời vào ô dưới để máy soát lại.'), h('div', { class: 'row' }, n1), dan, h('div', { class: 'row' }, n2), kq);
+        h('h3', null, '7. Giờ sinh có chắc không?'), h('p', { class: 'tv-hint' }, 'Lệch một giờ là ra lá số khác. Nếu giờ sinh chỉ nhớ áng chừng, hãy tìm giấy khai sinh; đừng chọn lá đẹp hơn, cũng đừng dò theo chuyện đã qua.'),
+        h('div', { class: 'tbl-wrap' }, h('table', { class: 'tv-table' }, h('thead', null, h('tr', null, ...['Giờ', 'Mệnh', 'Thân cư'].map(x => h('th', null, x)))), h('tbody', null, ...k.gio.map((g, i) => h('tr', { class: i === 1 ? 'now' : null }, h('td', null, g.gio), h('td', null, `${g.menh}: ${g.sao}`), h('td', null, g.than)))))),
+        h('h3', null, '8. Xếp hạng'), h('p', { class: 'tv-hint' }, 'Phần này là tính toán của trang, không phải lời sách. Số là phân vị so với 60.000 lá ngẫu nhiên: sách khen tới đâu, không phải dự báo đời thật. Dải mờ là khoảng dao động khi học lại bảng 40 lần. ', h('a', { href: '#/tra-cuu/diem' }, 'Bảng điểm')),
+        h('div', { class: 'tm' }, dong('Tầm vóc', k.chac.tamvoc), ...CHIEU.map(n => dong(n, k.chac.chieu[n]))),
+        h('p', { class: 'tv-hint' }, 'Tầm vóc xét Mệnh, Thân, tam phương và Phúc Đức; bậc của Mệnh chỉ xét Mệnh và ba cung chiếu, nên hai thứ có thể lệch nhau.'),
+        h('h4', null, 'Mười hai cung'), h('div', { class: 'tm' }, ...k.hang.map((z, i) => dong(`${i + 1}. ${z.ten}`, theo[z.ten].muc))),
+        h('h4', null, 'Đại vận'), h('div', { class: 'tm' }, ...k.van.van.map((v, i) => dong(`${v.tu}–${v.den}`, k.chac.van[i]))),
+        h('h3', null, 'Bước cuối: nhờ AI bình'), h('p', { class: 'tv-hint' }, 'Hồ sơ gồm sao, cách, lời phú, bộ chiếu và xếp hạng ở trên, kèm lời dặn dẫn phú trước, không thêm sao, không đổi mức. Đưa cho AI nào cũng được, rồi dán câu trả lời vào ô dưới để máy soát lại.'), h('div', { class: 'row' }, n1), dan, h('div', { class: 'row' }, n2), kq);
     }
     return { render, luan };
   };

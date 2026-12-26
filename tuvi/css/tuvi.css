@@ -734,3 +734,10 @@ ul.l-vi li::before { content: ''; position: absolute; left: .1rem; top: .72em; w
 .vt td { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; } .vt th:first-child { text-align: left; white-space: nowrap; font-weight: 500; }
 .luan .row { margin: .6rem 0; } .luan .ai p { margin: .7rem 0; line-height: 1.6; } .luan .tc-ta { min-height: 7rem; }
 @media (max-width: 480px) { .vt td, .vt th { padding: .28rem .3rem; font-size: .82rem; } .qh { grid-template-columns: 4.7rem 1fr; } .dg-r .vach { display: none; } .tc-row > summary .dg-r .mu { min-width: 0; } }
+
+/* lời phú và lời giải trong phần luận */
+.phu { margin: .55rem 0; padding: .1rem 0 .1rem .8rem; border-left: 3px solid var(--gold); }
+.phu > span { display: block; }
+.phu-h { font-family: 'Noto Serif SC', serif; color: var(--mid); font-size: .95rem; }
+.phu-c { color: var(--mid); font-size: .88rem; }
+.phu-n summary { font-size: .84rem; color: var(--light); cursor: pointer; }

@@ -268,7 +268,10 @@
     const x = boc(c, db), p = ten === 'Mệnh' ? c.menh : x.inv[ten];
     if (ten === 'Mệnh') return menhChi(c, db);
     const muon = c.chinh[p].length === 0, q = muon ? w(p + 6) : p, out = [];
-    const o = (s, P) => P.some(z => x.at(s, z));
+    const o = (s, P) => P.some(z => x.at(s, z)), BN = { M: 'miếu', V: 'vượng', D: 'đắc', B: 'bình', H: 'hãm' };
+    // câu ứng vào lá này nhờ điều kiện nào
+    const ung = (e, s, ps) => { const g = x.sang(s, ps), co = (L, P) => (L || []).filter(z => o(z, P));
+      return [`${s} ở ${c.cung[ps]} (${BR[ps]})${e.sang && (g.a || g.b) ? ' ' + BN[g.a || g.b] : ''}`, co(e.dong, [ps]).length ? 'cùng ' + co(e.dong, [ps]).join(', ') : '', co(e.cat, e.hoi ? tam(p) : [p]).length ? 'có ' + co(e.cat, e.hoi ? tam(p) : [p]).join(', ') : '', co(e.sat, [p]).length ? 'có ' + co(e.sat, [p]).join(', ') : ''].filter(Boolean).join(', '); };
     for (const e of db.sao_cung) {
       if (e.c !== ten || e.s[0] === 'Đẩu Quân') continue;
       const s = e.s.find(s => CHINH.has(s) ? x.pos[s] === q : x.pos[s] === p); if (!s) continue;
@@ -284,19 +287,27 @@
       if (e.sang) { const g = x.sang(s, ps), a = g.a || g.b; if (!a || !(e.sang === 'H' ? a === 'H' && (g.b == null || g.b === 'H') : 'MVD'.includes(a) && g.b !== 'H')) continue; }
       if (e.n && !opts.nang) { out.an = (out.an || 0) + 1; continue; }
       // câu càng nhiều điều kiện càng riêng cho lá này
-      out.push({ s, t: e.t, r: e.r, n: !!e.n, v: e.v || 0, dem: e.v === null, b: e.b || 0, w: (e.dong ? 3 : 0) + (e.chi ? 2 : 0) + (e.sat ? 2 : 0) + (e.cat ? 2 : 0) + (e.sang ? 1 : 0) + (CHINH.has(s) ? 1 : 0), muon: muon && CHINH.has(s) });
+      out.push({ s, t: e.t, r: e.r, n: !!e.n, v: e.v || 0, dem: e.v === null, b: e.b || 0, w: (e.dong ? 3 : 0) + (e.chi ? 2 : 0) + (e.sat ? 2 : 0) + (e.cat ? 2 : 0) + (e.sang ? 1 : 0) + (CHINH.has(s) ? 1 : 0), muon: muon && CHINH.has(s), u: ung(e, s, ps) });
     }
     return out;
+  }
+  /* Lời sách về tính sao khi giữ Mệnh ('menh') hoặc khi vào hạn ('van') tại cung p; cung không có chính tinh thì mượn cung đối. */
+  function phuTinh(c, db, p, loai) {
+    const x = boc(c, db), q = c.chinh[p].length ? p : w(p + 6), BN = { M: 'miếu', V: 'vượng', D: 'đắc', B: 'bình', H: 'hãm' }, muc = s => { const g = x.sang(s, q); return g.b || g.a; };
+    return db.phutinh[loai].filter(e => { const m = muc(e.s), sg = { S: 'MV', KS: 'DBH', H: 'H', KH: 'MVDB' }[e.sang];
+      return c.chinh[q].includes(e.s) && (!sg || sg.includes(m)) && (!e.tai || c.hoa[e.s] === e.tai) && (!e.hoi || e.hoi.some(s => s !== e.s && tam(p).includes(x.pos[s]))); })
+      .map(e => ({ s: e.s, t: e.t, r: e.r, muon: q !== p, u: `${e.s} ${BN[muc(e.s)] || ''} ở ${BR[q]}${e.tai ? ', Hóa ' + e.tai : ''}${e.hoi ? ', hội ' + e.hoi.filter(s => s !== e.s && tam(p).includes(x.pos[s])).join(', ') : ''}`.replace('  ', ' ') }));
   }
   function menhChi(c, db) {
     const p = c.menh, q = c.chinh[p].length ? p : w(p + 6), can = ST[c.ys];
     const out = c.chinh[q].map(s => { const z = db.sao.find(y => y.ten === s); return { s, t: `${s}: ${z.nghia}`.replace(/\.$/, ''), r: 'sao', muon: q !== p, hop: 0, w: 5 }; });
+    phuTinh(c, db, p, 'menh').forEach(e => out.push({ s: e.s, t: e.t, r: e.r, muon: q !== p, hop: 0, w: 4, u: e.u, tinh: true }));
     for (const e of db.menh_chi) {
       if (!e.chi.includes(BR[q]) || !(CHINH.has(e.s) ? c.stars[q] : c.stars[p]).includes(e.s)) continue;
       const hop = e.tot.includes(can) ? 1 : e.xau.includes(can) ? -1 : 0;
       if (!hop && (e.tot.length || e.xau.length)) continue;           // câu chỉ nói về can năm khác
       const t = e.t.replace(/\.$/, '').split(/;\s*/).filter(z => !/năm|tuổi/.test(z) || new RegExp(can + '(?![a-zà-ỹ])').test(z)).join('; ');
-      out.push({ s: e.s, t, r: e.r, muon: q !== p, hop, w: 3 });
+      out.push({ s: e.s, t, r: e.r, muon: q !== p, hop, w: 3, u: `${e.s} ở ${BR[CHINH.has(e.s) ? q : p]}, sinh năm ${can}` });
     }
     return out;
   }
@@ -354,7 +365,7 @@
       van: vanHan(c, db, o.tuNam || nam, o.denNam || nam + 12), gio: o.mk ? soGio(o.mk, c.h, db) : null };
   }
 
-  const api = { heSo, gop, giapTai, truong, buSach, tachDiem, bonChieu, nenVan, CHIEU, doSang, chieu, tam, nhihop, luan, cachCuc, cauSach, diem, diemVan, tamVocTho, phanVi, bacSach, vanHan, soGio, locGio, saoGon, boc, dat, MUC, doChac,
-    TABLES: ['cung', 'sao', 'dosang', 'sao_cung', 'menh_chi', 'cachcuc', 'bosao', 'thaitue', 'vector', 'diem', 'phanvi', 'dao', 'quytrinh', 'thuatngu'] };
+  const api = { heSo, gop, giapTai, truong, buSach, tachDiem, bonChieu, nenVan, CHIEU, doSang, chieu, tam, nhihop, luan, cachCuc, cauSach, phuTinh, diem, diemVan, tamVocTho, phanVi, bacSach, vanHan, soGio, locGio, saoGon, boc, dat, MUC, doChac,
+    TABLES: ['cung', 'sao', 'dosang', 'sao_cung', 'menh_chi', 'cachcuc', 'bosao', 'thaitue', 'vector', 'diem', 'phanvi', 'dao', 'quytrinh', 'thuatngu', 'phu', 'phutinh'] };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Luan = api;
 })(typeof window !== 'undefined' ? window : this);
