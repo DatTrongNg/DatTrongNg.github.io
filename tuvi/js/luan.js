@@ -146,7 +146,7 @@
     }
     if (np) out.push(['phụ tinh', phu.map(x => Math.max(-d.phutoida, Math.min(d.phutoida, x))), 0]);
     const hl = ['Hỏa Tinh', 'Linh Tinh'].filter(s => S.includes(s)).length;
-    if (hl) { const k = Math.max(cs.includes('Tham Lang') ? K.hl[0] : 0, cs.includes('Vũ Khúc') ? K.hl[1] : 0); if (k) out.push([`${cs.includes('Tham Lang') ? 'Tham Lang' : 'Vũ Khúc'} gặp Hỏa, Linh`, deu(k * hl), 0]); }
+    if (hl) { const k = Math.max(cs.includes('Tham Lang') ? K.hl[0] : 0, cs.includes('Vũ Khúc') ? K.hl[1] : 0); if (k) out.push([`${cs.includes('Tham Lang') ? 'Tham Lang' : 'Vũ Khúc'} gặp Hỏa, Linh`, [k * hl, k * hl, k * hl, 0], 0]); }
     return out;
   }
   const CAPDOI = [['Tử Vi', 'Thiên Phủ'], ['Thái Dương', 'Thái Âm'], ['Tả Phù', 'Hữu Bật'], ['Văn Xương', 'Văn Khúc'], ['Thiên Khôi', 'Thiên Việt'], ['Kình Dương', 'Đà La'], ['Hỏa Tinh', 'Linh Tinh'], ['Địa Không', 'Địa Kiếp']];

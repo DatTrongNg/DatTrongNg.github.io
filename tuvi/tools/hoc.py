@@ -86,7 +86,7 @@ for i, e in enumerate(SC):
         nh2[k] = onp.zeros(n); L = [z for q in e.get(k, []) for z in (q if isinstance(q, list) else [q]) if z in IX]
         for z in L: nh2[k][IX[z]] += 1 / len(L)
     R.append(dict(i=i, c=CUNG.index(e['c']), x=x, xs=nh2['sat'], xc=nh2['cat'], g=g, pr=pr, y=e['v'], nh=(e['c'], frozenset([z for z in ds + dong if z in CH]) or frozenset(ds))))
-def tuongtac(x):                   # Tham Lang, Vũ Khúc gặp riêng Hỏa Linh thì sách khen
+def tuongtac(x):                   # Tham Lang, Vũ Khúc gặp riêng Hỏa Linh thì sách khen (ở Tài, Quan, Điền, Phúc; không có câu nào về người thân nên không tính cho chiều Hòa)
     if x[IX['Địa Không']] > 0 or x[IX['Đà La']] > 0: return (0., 0.)
     h = x[IX['Hỏa Tinh']] + x[IX['Linh Tinh']]
     return (min(1, x[IX['Tham Lang']]) * h, min(1, x[IX['Vũ Khúc']]) * h)
@@ -140,7 +140,7 @@ def dung(o):
     return o['a'][:, None] + o['dev'], np.exp(o['lr'][0] + o['k']), np.exp(o['lh'][0] + o['k']), o['ga'][:, None] + o['gd'], (1., a1, a2, a3)
 def diemDong(o, I):
     v, rk, hk, pv, _ = dung(o); u = UU[I]
-    return np.sum(np.dot(X[I], v) * u, 1) + np.dot(GG[I][:, :, 0], rk) - np.dot(GG[I][:, :, 1], hk) + np.sum(np.dot(PR[I], pv) * u, 1) + np.dot(IT[I], o['hl']) + o['b'][C[I]]
+    return np.sum(np.dot(X[I], v) * u, 1) + np.dot(GG[I][:, :, 0], rk) - np.dot(GG[I][:, :, 1], hk) + np.sum(np.dot(PR[I], pv) * u, 1) + np.dot(IT[I], o['hl']) * (1 - u[:, 3]) + o['b'][C[I]]
 def diemCan(o):
     v, rk, hk, pv, al = dung(o); w = np.dot(v, U[0]); t = 0
     for r in range(4): t = t + al[r] * (np.dot(QF[:, r], w) + np.dot(QG[:, r, :, 0], rk) - np.dot(QG[:, r, :, 1], hk))
