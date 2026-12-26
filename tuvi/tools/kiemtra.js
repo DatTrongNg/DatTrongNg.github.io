@@ -24,7 +24,11 @@ for (let i = 0; i < (+process.argv[2] || 1500); i++) {
     sai(l.day >= 1 && l.day <= 30, `${ten}: ngày âm ${l.day}`);
     const k = H.chay(c, db, { tuNam: 2026, denNam: 2030 }), hs = H.hoSo(c, db, {}, k);
     for (const n of k.cung) { const d = n.diem, t = d.nen + d.ban + d.xung + d.tam + d.nhi + d.giap + d.cach + d.bu; sai(Math.abs(t - L.diem(c, n.p, db)) < 1e-9, `${ten} ${n.ten}: tổng các phần khác điểm`); sai(n.muc.tu <= n.muc.pv && n.muc.pv <= n.muc.den, `${ten} ${n.ten}: khoảng dao động`); }
+    const bc = k.bac, hoa = Object.keys(c.hoa).some(t => c.hoa[t] !== 'Kỵ' && c.stars[c.menh].includes(t)); bc.nguon.forEach(x => sai(ref(x), `${ten}: bậc, nguồn ${x}`)); sai(bc.bac !== 'thượng thượng' || hoa, `${ten}: thượng thượng mà Mệnh không có Khoa, Quyền, Lộc`);
     sai(!/undefined|NaN|null/.test(hs), `${ten}: hồ sơ có chỗ trống`);
   } catch (e) { loi.push(`${ten}: ${e.message}`); }
 }
+// bậc của Mệnh, đúng ví dụ sách ghi ở 3-19:166: Cự Môn ở Tý Ngọ, can Tân, Quý thượng cách; Đinh, Kỷ thứ nhì; Bính, Mậu kém
+{ const D = {}; for (let i = 0; i < 40000; i++) { const y = R(60), c = T.chart(y % 10, y % 12, 1 + R(12), 1 + R(30), R(12), !!R(2)); if (c.chinh[c.menh].join() !== 'Cự Môn' || c.menh % 6) continue; const a = D[y % 10] = D[y % 10] || []; a.push({ 'hạ cách': 0, 'phá cách': 1, 'trung': 2, 'thượng thứ': 3, 'thượng thượng': 4 }[L.bacSach(c, db).bac]); }
+  const tb = K => { const a = K.flatMap(k => D[k] || []); return a.reduce((x, z) => x + z, 0) / a.length; }, cao = tb([7, 9]), nhi = tb([3, 5]), kem = tb([2, 4]); sai(cao > nhi && nhi > kem, `Cự Môn Tý Ngọ: bậc theo can ${[cao, nhi, kem].map(z => z.toFixed(2))}, sách xếp Tân Quý, Đinh Kỷ, Bính Mậu`); sai(![3, 5].some(k => (D[k] || []).includes(4)), 'Cự Môn Tý Ngọ can Đinh, Kỷ không thể thượng thượng'); }
 console.log(loi.length ? `${loi.length} lỗi\n` + loi.slice(0, 20).join('\n') : 'Không có lỗi.'); process.exit(loi.length ? 1 : 0);

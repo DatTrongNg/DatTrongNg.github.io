@@ -238,21 +238,29 @@
     T.CUNG.forEach(n => { o.cung[n] = tongHop(cung[n], phanVi(diem(c, x.inv[n], db), P.cung[n])); }); return o;
   }
 
-  /* Bậc theo Toàn Thư quyển 3, chương 3-0 dòng 10–17. */
+  /* Bậc của cung Mệnh theo Toàn Thư 3-0:10–17 và 3-1:0–3. Chỉ hỏi Mệnh và ba cung chiếu có đủ điều kiện hay không, không cộng điểm.
+     Cát: lục cát, Lộc Tồn, Thiên Mã (2-0:139) và Khoa Quyền Lộc (3-1:0). Hung: lục sát, Hóa Kỵ. Lộc, Mã gặp Triệt thì không kể (3-0:0).
+     Cát hung lẫn lộn thì theo bên nhiều hơn (3-19:271); bậc trên mà còn hung chen vào là có vết (1-9:5). Sáng, hãm theo bảng của Toàn Thư. */
   function bacSach(c, db) {
-    const x = boc(c, db), M = c.menh, tp = chieu(M);
-    const cs = c.chinh[M], ham = cs.some(s => x.sang(s, M).a === 'H'), sang = cs.length > 0 && !ham && cs.some(s => 'MV'.includes(x.sang(s, M).a));
-    const catM = x.dem([...CATDS, 'Lộc Tồn', ...HOATOT], [M]), catT = x.dem([...CATDS, 'Lộc Tồn', ...HOATOT], tp);
-    const satM = x.dem([...SATDS, 'Hóa Kỵ'], [M]), satT = x.dem([...SATDS, 'Hóa Kỵ'], tp);
-    const loc = x.pos['Lộc Tồn'] === M || x.pos['Hóa Lộc'] === M;
-    const R = (bac, ly, r) => ({ bac, ly, nguon: '3-0:' + r });
-    if (ham && satM && satT >= 3 && !loc) return R('hạ cách', 'sao Mệnh hãm, có sát, tam phương lại hội sát', 17);
-    if (ham && satM && loc) return R('trung', 'sao Mệnh hãm, có sát nhưng được Lộc giữ', 14);
-    if (ham && satM) return catT >= 2 ? R('trung', 'sao Mệnh hãm, có sát, nhưng tam phương có cát: trước nhỏ sau lớn, khó bền', 16) : R('hạ cách', 'sao Mệnh hãm, có sát, không có Lộc', 15);
-    if (sang && satT >= 3 && satT > catT) return R('phá cách', 'sao Mệnh sáng nhưng tam phương nhiều sát', 13);
-    if (sang && catM && catT >= 2 && !satM) return R('thượng thượng', 'sao Mệnh sáng, có cát, tam phương có cát', 10);
-    if (!cs.length && catT >= 3 && satT <= 1) return R('thượng thứ', 'Mệnh không có chính tinh nhưng tam phương nhiều cát', 11);
-    return R('trung', 'cát hung lẫn lộn', 12);
+    const x = boc(c, db), M = c.menh, tp = chieu(M), cs = c.chinh[M], muc = s => { const g = x.sang(s, M); return g.b || g.a; };
+    const o = (D, P) => D.filter(s => P.includes(x.pos[s])), locMa = o(['Hóa Lộc', 'Lộc Tồn', 'Thiên Mã'], [M, ...tp]), mat = locMa.filter(s => c.triet.includes(x.pos[s])), nhe = locMa.filter(s => !mat.includes(s) && c.tuan.includes(x.pos[s]));
+    const CAT = [...HOATOT, 'Lộc Tồn', 'Thiên Mã', ...CATDS].filter(s => !mat.includes(s)), HUNG = [...SATDS, 'Hóa Kỵ'];
+    const cm = o(CAT, [M]), hm = o(HUNG, [M]), ct = o(CAT, tp), ht = o(HUNG, tp), hoa = cm.filter(s => HOATOT.includes(s));
+    const ham = cs.some(s => muc(s) === 'H'), sang = cs.length > 0 && !ham && cs.some(s => 'MV'.includes(muc(s))), hoi = ct.length >= 2 && ct.length > ht.length;
+    const sao = !cs.length ? 'Mệnh không có chính tinh' : ham ? 'sao Mệnh hãm' : sang ? 'sao Mệnh miếu vượng' : 'sao Mệnh không tới miếu vượng';
+    const R = (bac, ly, ...nguon) => ({ bac, ly, nguon, vet: bac.startsWith('thượng') ? [...hm, ...ht, ...nhe.map(s => s + ' gặp Tuần'), ...mat.map(s => s + ' gặp Triệt')] : [] });
+    if (hm.length && (ham || (!cs.length && !cm.length))) {
+      if (cm.includes('Lộc Tồn') || cm.includes('Hóa Lộc')) return R('trung', `${sao}, có ${hm.join(', ')}, nhưng được Lộc giữ`, '3-0:14');
+      if (ct.length > ht.length) return R('trung', `${sao}, lại có ${hm.join(', ')}, nhờ tam phương nhiều cát: trước nhỏ sau lớn, khó bền`, '3-0:16');
+      return R('hạ cách', `${sao}, lại có ${hm.join(', ')}, tam phương không đỡ được`, ht.length ? '3-0:17' : '3-0:15');
+    }
+    if (ht.length > ct.length) return sang ? R('phá cách', `${sao} nhưng tam phương sát nhiều hơn cát (${ht.join(', ')})`, '3-0:13') : ct.length || cm.length ? R('trung', `${sao}, tam phương sát nhiều hơn cát`, '3-2:3') : R('hạ cách', `${sao}, tam phương chỉ có sát`, '3-2:4');
+    if (hm.length && hm.length >= cm.length) return R('trung', `${sao}, tại cung cát hung lẫn lộn (có ${hm.join(', ')})`, '3-0:12');
+    if (sang && hoa.length && hoi) return R('thượng thượng', `${sao}, có ${hoa.join(', ')} tại cung, tam phương nhiều cát`, '3-0:10', '3-1:0');
+    if (hoa.length) return sang ? R('thượng thứ', `${sao}, có ${hoa.join(', ')} tại cung; chưa tới thượng thượng vì tam phương ít cát`, '3-0:10', '3-0:11') : R('thượng thứ', `${sao} nhưng có ${hoa.join(', ')} tại cung`, '3-1:1');
+    if (hoi && !ham) return sang ? R('thượng thứ', `${sao}, tam phương nhiều cát; chưa tới thượng thượng vì tại cung không có Khoa, Quyền, Lộc`, '3-0:10', '3-0:11') : R('thượng thứ', `${sao} nhưng tam phương nhiều cát`, '3-0:11');
+    if (ct.length === ht.length && ht.length) return R('trung', `${sao}, tam phương cát hung ngang nhau`, '3-2:3');
+    return cm.length || ct.length ? R('trung', ham ? `${sao}, không có sát, tam phương có cát` : `${sao}, tam phương ít cát`, '3-0:12') : R('trung', `${sao}, không có cát đi kèm`, sang ? '3-1:3' : '3-1:2');
   }
 
   /* Bước 5. Lấy câu sách đúng với sao đang có tại cung. */

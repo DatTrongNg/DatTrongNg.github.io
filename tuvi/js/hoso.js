@@ -32,10 +32,11 @@
 
   /* Bước 8. So nhiều lá: [{ten, c}]. Hai lá coi là ngang nhau khi khoảng dao động của lá này chứa điểm của lá kia. */
   function xepHang(ds, db) {
-    const R = ds.map(({ ten, c }) => { const k = L.doChac(c, db), b = L.bacSach(c, db); return { ten, tamvoc: k.tamvoc, chieu: k.chieu, bac: b.bac, cung: Object.entries(k.cung).map(([n, z]) => [n, z.pv]).sort((a, b) => b[1] - a[1]) }; }).sort((a, b) => b.tamvoc.pv - a.tamvoc.pv);
+    const R = ds.map(({ ten, c }) => { const k = L.doChac(c, db), b = L.bacSach(c, db); return { ten, tamvoc: k.tamvoc, chieu: k.chieu, bac: bacChu(b), cung: Object.entries(k.cung).map(([n, z]) => [n, z.pv]).sort((a, b) => b[1] - a[1]) }; }).sort((a, b) => b.tamvoc.pv - a.tamvoc.pv);
     R.forEach((r, i) => { const t = R[i - 1]; r.hang = t && r.tamvoc.den >= t.tamvoc.pv && t.tamvoc.tu <= r.tamvoc.pv ? t.hang : i + 1; }); return R;
   }
 
+  const bacChu = b => b.bac + (b.vet.length ? `, có vết (${b.vet.join(', ')})` : '');
   const so = d => (d > 0 ? '+' : '−') + Math.abs(d).toFixed(1).replace('.', ','), sao = z => [z.chinh.join(' ') || 'VCĐ', z.phu.join(', '), z.kv.length ? '[' + z.kv.join(',') + ']' : ''].filter(Boolean).join(' + ').replace(' + [', ' [');
   const muc = z => `${z.muc} ${z.pv} (${z.tu}–${z.den}${z.chac === 'chắc' ? '' : ', ' + z.chac})`;
   function keo(n, tru) {       // sao kéo lên, kéo xuống mạnh nhất
@@ -48,7 +49,8 @@
     const O = [], tru = o.cau || 2, l = c.lunar, ref = z => ` [${z}]`;
     O.push(`LÁ SỐ: ${c.male ? 'Nam' : 'Nữ'} ${ST[c.ys]} ${BR[c.yb]}, ${l && l.day ? `${l.day}/${l.month}${l.leap ? ' nhuận' : ''}` : `${c.d}/${c.m}`} âm, giờ ${BR[c.h]}. ${c.banMenh}, ${c.cucName}. Thân cư ${c.cung[c.than]}. Tuần ${c.tuan.map(i => BR[i]).join('-')}, Triệt ${c.triet.map(i => BR[i]).join('-')}.`);
     O.push('Mức = phân vị so với 60.000 lá ngẫu nhiên, tính bằng bảng học từ Toàn Thư; trong ngoặc là khoảng dao động. Đây là ý của sách, không phải dự báo đời thật.');
-    O.push('', 'TỔNG', `Tầm vóc: ${muc(k.chac.tamvoc)}. ` + L.CHIEU.map(n => `${n}: ${muc(k.chac.chieu[n])}`).join('. ') + `. Bậc theo sách: ${k.bac.bac}, ${k.bac.ly}${ref(k.bac.nguon)}.`);
+    O.push('', 'TỔNG', `Tầm vóc: ${muc(k.chac.tamvoc)}. ` + L.CHIEU.map(n => `${n}: ${muc(k.chac.chieu[n])}`).join('. ') + '.');
+    O.push(`Bậc của Mệnh theo sách (chỉ xét Mệnh và ba cung chiếu; tầm vóc xét thêm Thân, Phúc Đức): ${bacChu(k.bac)}: ${k.bac.ly}${k.bac.nguon.map(ref).join('')}.`);
     O.push('Xếp hạng cung: ' + k.hang.map(z => `${z.ten} ${z.pv}`).join(' > ') + '.');
     O.push('Cách cục: ' + (k.cach.map(z => `${z.r.ten} ở ${z.ten} (${z.hang ? z.hang + ' cách' : 'tạp cách'}${z.muc ? ', ' + z.muc : ''}): ${z.r.y}${ref(z.r.ref[0])}`).join(' | ') || 'không có cách nào đủ điều kiện.'));
     O.push('', 'TỪNG CUNG (M miếu, V vượng, D đắc, B bình, H hãm)');

@@ -37,6 +37,8 @@ node tuvi/tools/hieuchuan.js       # trọng số cách cục, mốc phân vị,
 node tuvi/tools/kiemtra.js
 ```
 
+Bậc của Mệnh (thượng thượng, thượng thứ, trung, phá cách, hạ cách) là nhãn có hay không đủ điều kiện theo 3-0:10–17 và 3-1:0–3, chỉ xét Mệnh và ba cung chiếu; luật ở hàm `bacSach` trong `js/luan.js`. Điểm không dùng tới nhãn này.
+
 Ký hiệu trong hồ sơ: `Thiên Lương(V≠H)` là bảng của trang nói vượng, Toàn Thư nói hãm; `·Lộc` là Hóa Lộc; số đứng riêng là phân vị.
 
 ## Chỗ do trang quy ước, không có trong sách
