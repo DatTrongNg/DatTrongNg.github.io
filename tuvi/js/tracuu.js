@@ -30,6 +30,7 @@
         else if (k === 'o') out.push(Object.entries(v).map(([s, b]) => `${s} ở ${b}`).join(', '));
         else if (k === 'sang') out.push(Object.entries(v).map(([s, b]) => `${s} ${BN[b]}`).join(', '));
         else if (k === 'chinhSang') out.push('Chính tinh sáng'); else if (k === 'satHam') out.push(`Từ ${v} sát tinh hãm`); else if (k === 'satTai') out.push(`Từ ${v} sát tinh tại cung`);
+        else if (k === 'nam') out.push(v ? 'Mệnh nam' : 'Mệnh nữ');
         else if (k === 'ngay') out.push(v ? 'Sinh ban ngày' : 'Sinh ban đêm');
         else out.push((TEN[k] || k) + ': ' + v.join(', '));
       }

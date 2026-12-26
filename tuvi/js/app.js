@@ -3,7 +3,7 @@
   'use strict';
   const T = window.TuVi;
   const $ = (s, el = document) => el.querySelector(s);
-  const VER = '13';
+  const VER = '14';
 
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);
@@ -378,9 +378,9 @@
     setView(
       h('div', { class: 'eyebrow' }, 'Thư viện'),
       h('h1', { class: 'page-title' }, 'Sách cổ', h('span', { class: 'zh' }, '古籍')),
-      h('p', { class: 'lede' }, 'Nguyên văn chữ Hán theo bản Wikisource, kèm phiên âm Hán Việt tự động và bản dịch tiếng Việt do AI dịch. Bản dịch đang được làm dần; chương nào chưa dịch thì chỉ có nguyên văn và phiên âm.'),
+      h('p', { class: 'lede' }, 'Chữ Hán theo bản Wikisource, kèm phiên âm Hán Việt và bản dịch tiếng Việt.'),
       h('div', { class: 'callout' }, h('span', { class: 'callout-k' }, 'Lưu ý'),
-        h('div', null, 'Phiên âm được tạo tự động nên có thể sai ở chữ đa âm. Bản dịch là bản dịch máy, chưa qua người hiệu đính; khi cần trích dẫn nên đối chiếu nguyên văn. Các sách tiếng Việt còn bản quyền không được đưa lên đây.')),
+        h('div', null, 'Bản dịch do AI làm từ chữ Hán. Riêng Tử Vi Đẩu Số Toàn Thư đã đối chiếu với một bản dịch in của người Việt và sửa lại; các sách khác chưa đối chiếu. Phiên âm có thể còn sai ở chữ nhiều âm. Sách tiếng Việt còn bản quyền không được đưa lên đây.')),
       ...books.map(b => h('a', { class: 'tv-card', href: `#/sach/${b.id}`, style: 'margin-top:1rem' },
         h('div', { class: 'tv-card-t' }, b.title, ' ', h('span', { class: 'zh', style: 'font-family:var(--zh);color:var(--gold);font-size:.8em' }, b.zh)),
         h('div', { class: 'tv-card-d' }, b.desc),
@@ -390,6 +390,7 @@
     setTab('books'); setPager(null);
     const books = await load('books/books.json');
     const b = books.find(x => x.id === id); if (!b) return renderBooks();
+    if (id === 'toan-thu') return renderToanThu(b, parseQuery().x || '');
     let lastQ = null;
     const list = [];
     b.chapters.forEach((c, i) => {
@@ -404,42 +405,133 @@
       h('p', { class: 'lede' }, b.desc), h('p', { class: 'tv-hint' }, 'Nguồn nguyên văn: ', h('a', { href: b.src, target: '_blank', rel: 'noopener' }, 'Wikisource'), ' (giấy phép CC BY-SA).'),
       ...list);
   }
-  const readPref = { hv: true, vi: true };
-  try { Object.assign(readPref, JSON.parse(localStorage.getItem('tuvi-read') || '{}')); } catch (e) {}
+  /* Một dòng sách: tiếng Việt là chính; bấm vào dòng để xem phiên âm, chữ Hán, nguồn. Câu phú ngắn thì phiên âm hiện sẵn. */
+  const readPref = { hv: false, zh: false };
+  try { Object.assign(readPref, JSON.parse(localStorage.getItem('tuvi-read2') || '{}')); } catch (e) {}
+  const hoaDau = s => s.replace(/^\s*(\S)/, (m, c) => c.toUpperCase());
+  function tach(v) {
+    let p = v.split(/;\s+/);
+    if (p.length < 3 || v.length < 130) p = v.length > 340 ? v.split(/(?<=[.?!])\s+(?=\S)/) : [v];
+    return p.map(x => hoaDau(x.trim())).filter(Boolean);
+  }
+  const demHan = s => (s.match(/[\u4e00-\u9fff]/g) || []).length;
+  function chiaHv(hv, n) { let k = 0; const re = /[^\s.,:;?!—()“”"'\d-]+/g; let m; while ((m = re.exec(hv))) if (++k === n) return [hv.slice(0, re.lastIndex), hv.slice(re.lastIndex).replace(/^[\s—.,:]+/, '')]; return [hv, '']; }
+  function dong(l, ch, i, o = {}) {
+    if (l.pre) return h('pre', { class: 'r-pre' }, l.pre);
+    const zh = l.zh || l.h, [vi, chu] = (l.vi || 'Chưa dịch').split(' — Chú: ');
+    const zp = zh.split(/\s{2,}/), coChu = chu && zp.length > 1, [hv, hvc] = coChu ? chiaHv(l.hv, demHan(zp[0])) : [l.hv, ''];
+    const dau = /[诀訣]：?$/.test(zh) || l.h || /^[歌又].{0,2}[曰]?$/.test(zh.replace(/[：:]/g, '')) && zh.length < 5 || demHan(zh) <= 5 && !/[。，]/.test(zh);
+    if (dau && o.bodau) return null;
+    const cau = !dau && demHan(zp[0]) <= 34 && !o.xuoi;
+    const p = tach(vi.replace(/^Đáp: /, '')), src = `#/read/toan-thu/toan-thu-${ch}?l=${i}`;
+    const el = h('div', { class: 'l' + (dau ? ' l-dau' : cau ? ' l-cau' : ''), 'data-l': i },
+      cau ? h('div', { class: 'l-hv' }, hv) : null,
+      p.length > 1 ? h('ul', { class: 'l-vi' }, ...p.map(x => h('li', null, x.replace(/;$/, '')))) : h('div', { class: 'l-vi' }, p[0]),
+      chu ? h('div', { class: 'l-chu' }, h('b', null, 'Chú'), hoaDau(chu)) : null,
+      h('div', { class: 'l-them' },
+        cau ? null : h('div', { class: 'l-hv' }, hv), hvc ? h('div', { class: 'l-hv' }, hvc) : null, h('div', { class: 'l-zh' }, zh),
+        ...(l.sua || []).map(x => h('div', { class: 'l-sua' }, 'Đã sửa chữ: ', h('span', { class: 'zh' }, x[0]), ' → ', h('span', { class: 'zh' }, x[1]), '. ' + x[2])),
+        o.src === false ? null : h('a', { class: 'l-src', href: src, onclick: e => e.stopPropagation() }, `chương ${ch}, dòng ${i}`)));
+    if (l.sua) el.classList.add('l-dasua');
+    if (!dau) el.addEventListener('click', e => { if (!e.target.closest('a') && !String(getSelection())) el.classList.toggle('mo'); });
+    return el;
+  }
+  function docTools(box) {
+    const paint = () => { box.classList.toggle('co-hv', readPref.hv); box.classList.toggle('co-zh', readPref.zh); try { localStorage.setItem('tuvi-read2', JSON.stringify(readPref)); } catch (e) {} };
+    const tog = (k, t) => { const b = h('button', { type: 'button', class: 'chip' + (readPref[k] ? ' on' : ''), 'aria-pressed': String(readPref[k]), onclick: () => { readPref[k] = !readPref[k]; b.classList.toggle('on', readPref[k]); b.setAttribute('aria-pressed', String(readPref[k])); paint(); } }, t); return b; };
+    paint();
+    return h('div', { class: 'r-tools' }, tog('hv', 'Hiện phiên âm'), tog('zh', 'Hiện chữ Hán'), h('span', { class: 'tv-hint' }, 'hoặc bấm vào từng dòng'));
+  }
+  const chuong = c => load(`books/toan-thu/toan-thu-${c}.json`);
+  const chude = () => load('books/toan-thu-chude.json');
+  function lat(prev, next, pos, len) {   /* thanh lật trang: prev, next = {t, href} */
+    const p = $('#pager'); p.hidden = false; document.body.classList.add('has-pager');
+    $('#pg-prev').disabled = !prev; $('#pg-next').disabled = !next;
+    $('#pg-prev-label').textContent = prev ? prev.t : 'Trước'; $('#pg-next-label').textContent = next ? next.t : 'Sau'; $('#pg-pos').textContent = pos;
+    $('#pg-prev').onclick = () => prev && (location.hash = prev.href); $('#pg-next').onclick = () => next && (location.hash = next.href); $('#pg-toc').onclick = () => (location.hash = len);
+  }
+
   async function renderRead(bid, cid) {
     setTab('books');
     const books = await load('books/books.json');
     const b = books.find(x => x.id === bid); if (!b) return renderBooks();
     const i = b.chapters.findIndex(c => c.id === cid); if (i < 0) return renderBook(bid);
-    const ch = await load(`books/${bid}/${cid}.json`);
-    const body = h('div', { class: 'reader' });
-    const paint = () => {
-      body.classList.toggle('no-hv', !readPref.hv); body.classList.toggle('no-vi', !readPref.vi);
-      try { localStorage.setItem('tuvi-read', JSON.stringify(readPref)); } catch (e) {}
-    };
-    const tog = (k, label) => { const cb = h('input', { type: 'checkbox' }); cb.checked = readPref[k]; cb.onchange = () => { readPref[k] = cb.checked; paint(); }; return h('label', null, cb, label); };
-    const meta = b.chapters[i];
-    ch.lines.forEach((l, li) => {
-      if (l.pre) body.append(h('pre', { class: 'r-pre' }, l.pre));
-      else if (l.h) body.append(h('div', { class: 'r-h', 'data-l': li }, h('div', { class: 'r-zh' }, l.h), h('div', { class: 'r-hv' }, l.hv), l.vi ? h('div', { class: 'r-vi' }, l.vi) : null));
-      else body.append(h('div', { class: 'r-line', 'data-l': li }, h('div', { class: 'r-zh' }, l.zh), h('div', { class: 'r-hv' }, l.hv), h('div', { class: 'r-vi' + (l.vi ? '' : ' pending') }, l.vi || 'Chưa dịch')));
-    });
-    paint();
-    setView(h('div', { class: 'crumbs' }, h('a', { href: '#/sach' }, 'Sách cổ'), ' · ', h('a', { href: `#/sach/${bid}` }, b.title), ' · ', ch.quyen),
-      h('h1', { class: 'page-title' }, ch.title, h('span', { class: 'zh' }, ch.zh)),
-      h('div', { class: 'r-tools' }, tog('hv', 'Phiên âm'), tog('vi', 'Bản dịch'),
-        h('span', { class: 'tv-hint' }, meta.done >= meta.n ? 'Bản dịch AI' : meta.done ? `Đã dịch ${meta.done}/${meta.n} đoạn (AI)` : 'Chương này chưa dịch')),
-      body);
+    const ch = await load(`books/${bid}/${cid}.json`), c = cid.replace(/^toan-thu-/, '');
+    const body = h('div', { class: 'reader' }, ...ch.lines.map((l, li) => dong(l, c, li, { src: false })).filter(Boolean));
+    setView(h('div', { class: 'crumbs' }, h('a', { href: '#/sach' }, 'Sách'), ' · ', h('a', { href: `#/sach/${bid}` }, b.title), ' · ', ch.quyen),
+      h('h1', { class: 'page-title' }, ch.title, h('span', { class: 'zh' }, ch.zh)), docTools(body), body);
     const at = parseQuery().l, hit = at != null && body.querySelector(`[data-l="${+at}"]`);
-    if (hit) { hit.classList.add('hl'); hit.scrollIntoView({ block: 'center' }); }
-    const prev = b.chapters[i - 1], next = b.chapters[i + 1];
-    const p = $('#pager'); p.hidden = false; document.body.classList.add('has-pager');
-    $('#pg-prev').disabled = !prev; $('#pg-next').disabled = !next;
-    $('#pg-prev-label').textContent = prev ? prev.title : 'Trước'; $('#pg-next-label').textContent = next ? next.title : 'Sau';
-    $('#pg-pos').textContent = `${i + 1} / ${b.chapters.length}`;
-    $('#pg-prev').onclick = () => prev && (location.hash = `#/read/${bid}/${prev.id}`);
-    $('#pg-next').onclick = () => next && (location.hash = `#/read/${bid}/${next.id}`);
-    $('#pg-toc').onclick = () => (location.hash = `#/sach/${bid}`);
+    if (hit) { hit.classList.add('hl', 'mo'); hit.scrollIntoView({ block: 'center' }); }
+    const n = x => x && { t: x.title, href: `#/read/${bid}/${x.id}` };
+    lat(n(b.chapters[i - 1]), n(b.chapters[i + 1]), `${i + 1} / ${b.chapters.length}`, `#/sach/${bid}`);
+  }
+
+  /* ---------- Toàn Thư xếp theo sao, theo cung, theo chủ đề ---------- */
+  const CHI12 = ['Tý', 'Sửu', 'Dần', 'Mão', 'Thìn', 'Tỵ', 'Ngọ', 'Mùi', 'Thân', 'Dậu', 'Tuất', 'Hợi'];
+  const SANG = { M: 'miếu', V: 'vượng', D: 'đắc', L: 'lợi', B: 'bình', H: 'hãm' };
+  async function renderToanThu(b, kieu) {
+    const C = await chude(), ten = Object.fromEntries(b.chapters.map(c => [c.id.replace(/^toan-thu-/, ''), c]));
+    const nh = []; C.sao.forEach(s => { let g = nh.find(x => x[0] === s.nhom); if (!g) nh.push(g = [s.nhom, []]); g[1].push(s); });
+    const muc = (t, d, ...k) => h('section', { class: 'tt-sec' }, h('h2', { class: 'section-title' }, t), d ? h('p', { class: 'muted' }, d) : null, ...k);
+    const hang = c => h('a', { class: 'tt-row', href: `#/read/toan-thu/toan-thu-${c}` }, h('span', null, ten[c].title.replace(/ \((.*)\)$/, '')), h('span', { class: 'tt-n' }, `${ten[c].n} đoạn`));
+    const theo = [
+      muc('Theo sao', 'Mỗi trang gom mọi chỗ sách nói về một sao: bản chất, ở Mệnh, vào hạn, câu phú, ở từng cung.',
+        ...nh.map(([t, v]) => h('div', { class: 'tt-nhom' }, h('div', { class: 'tt-k' }, t), h('div', { class: 'tt-grid' }, ...v.map(s => h('a', { class: 'tt-o', href: '#/sao/' + s.slug }, h('span', { class: 'zh' }, s.zh), s.ten)))))),
+      muc('Theo cung', 'Từng sao đóng ở cung đó thì sao. Cung Mệnh xem ở trang của từng sao.', h('div', { class: 'tt-grid' }, ...C.cung.map(c => h('a', { class: 'tt-o', href: '#/cung/' + c.slug }, c.ten)))),
+      ...C.de.map(d => muc(d.ten, d.d, h('div', { class: 'tt-list' }, ...d.ch.map(hang)))),
+    ];
+    const sua = muc('Chỗ đã sửa', null, h('a', { class: 'tt-row', href: '#/sua-chu' }, h('span', null, 'Các chữ Hán chép lầm đã sửa, kèm lý do'), h('span', { class: 'tt-n' }, `${C.sua.length} chỗ`)));
+    const thu = []; let q = null;
+    b.chapters.forEach(c => { if (c.quyen !== q) thu.push(h('h2', { class: 'section-title' }, q = c.quyen)); thu.push(hang(c.id.replace(/^toan-thu-/, ''))); });
+    const chip = (k, t) => h('a', { class: 'chip' + (kieu === k ? ' on' : ''), href: '#/sach/toan-thu' + (k ? '?x=' + k : '') }, t);
+    setView(h('div', { class: 'crumbs' }, h('a', { href: '#/sach' }, 'Sách')), h('h1', { class: 'page-title' }, b.title, h('span', { class: 'zh' }, b.zh)),
+      h('p', { class: 'lede' }, 'Sách gốc của cách xem trên trang này. Nguyên bản viết rải rác, một sao nằm ở bốn năm chương; ở đây đã xếp lại theo sao, cung và chủ đề.'),
+      h('div', { class: 'chips' }, chip('', 'Xếp lại'), chip('goc', 'Thứ tự gốc')), ...(kieu === 'goc' ? thu : [...theo, sua]),
+      h('p', { class: 'tv-hint', style: 'margin-top:2rem' }, 'Chữ Hán: ', h('a', { href: b.src, target: '_blank', rel: 'noopener' }, 'Wikisource'), ' (CC BY-SA). Bản dịch do AI làm từ chữ Hán, đã đối chiếu với bản dịch của Vũ Tài Lục.'));
+  }
+  async function renderSao(sl) {
+    setTab('books');
+    const C = await chude(), k = C.sao.findIndex(s => s.slug === sl); if (k < 0) return renderBook('toan-thu');
+    const s = C.sao[k], T = [['goc', 'Bản chất'], ['menh', 'Ở Mệnh'], ['han', 'Vào hạn'], ['phu', 'Câu phú'], ['cung', 'Ở cung khác']].filter(([t]) => t === 'cung' ? s.cung.length : s.muc[t]);
+    let on = parseQuery().m; if (!T.some(t => t[0] === on)) on = T[0][0];
+    const body = h('div', { class: 'reader' });
+    const lay = async (rs, o) => (await Promise.all((rs || []).map(async ([c, a, z]) => { const ch = await chuong(c); return ch.lines.slice(a, z + 1).map((l, i) => dong(l, c, a + i, o)); }))).flat().filter(Boolean);
+    const khoi = (t, ds) => ds.length ? h('section', null, h('h2', { class: 'l-h2' }, t), ...ds) : null;
+    let kids;
+    if (on === 'menh') kids = [khoi('Chung', await lay(s.muc.menh, { xuoi: true })), khoi('Mệnh nam', await lay(s.muc.nam)), khoi('Mệnh nữ', await lay(s.muc.nu))];
+    else if (on === 'cung') kids = await Promise.all(s.cung.map(async ([c, ds]) => { const u = C.cung.find(x => x.slug === c), ch = await chuong(u.ch); return h('section', null, h('h2', { class: 'l-h2' }, h('a', { href: '#/cung/' + c }, u.ten)), ...ds.map(i => dong(ch.lines[i], u.ch, i, { xuoi: true }))); }));
+    else kids = await lay(s.muc[on], { bodau: on !== 'phu' });
+    if (on === 'phu') kids = kids.filter(e => { const t = e.querySelector('.l-vi').textContent; return !(/miếu:/.test(t) || t.length < 26 && t === t.toUpperCase()); });
+    body.append(...kids.filter(Boolean));
+    setView(h('div', { class: 'crumbs' }, h('a', { href: '#/sach/toan-thu' }, 'Toàn Thư'), ' · ', s.nhom),
+      h('h1', { class: 'page-title' }, s.ten, h('span', { class: 'zh' }, s.zh)),
+      s.hanh ? h('p', { class: 'sao-info' }, ...[['Hành', s.hanh], ['Hóa khí', s.hoa], ['Chủ', s.chu]].filter(x => x[1]).map(x => h('span', null, h('b', null, x[0]), ' ' + x[1]))) : null,
+      s.sang ? h('div', { class: 'sg', role: 'list', 'aria-label': 'Độ sáng ở 12 cung' }, ...[...s.sang].map((x, i) => h('div', { role: 'listitem', class: 'sg-' + (x === '-' ? 'x' : x.toUpperCase()) }, h('b', null, CHI12[i]), h('span', null, SANG[x.toUpperCase()] || '–')))) : null,
+      s.sang && /[a-z]/.test(s.sang) ? h('p', { class: 'tv-hint' }, 'Chữ nghiêng: mục của sao này không nói, lấy từ bảng ở chương an sao.') : null,
+      h('div', { class: 'chips dinh' }, ...T.map(([t, n]) => h('a', { class: 'chip' + (t === on ? ' on' : ''), href: `#/sao/${sl}?m=${t}` }, n))), docTools(body), body);
+    document.querySelectorAll('.sg > div').forEach((e, i) => { if (/[a-z]/.test(s.sang[i])) e.classList.add('sg-i'); });
+    const n = x => x && { t: x.ten, href: `#/sao/${x.slug}?m=${on}` }; lat(n(C.sao[k - 1]), n(C.sao[k + 1]), `${k + 1} / ${C.sao.length}`, '#/sach/toan-thu');
+  }
+  async function renderCung(sl) {
+    setTab('books');
+    const C = await chude(), k = C.cung.findIndex(s => s.slug === sl); if (k < 0) return renderBook('toan-thu');
+    const u = C.cung[k], ch = await chuong(u.ch), G = [];
+    u.m.forEach(([t, i]) => { const key = t.join(', '), g = G[G.length - 1]; g && g[0] === key ? g[2].push(i) : G.push([key, t, [i]]); });
+    G.sort((a, b) => (b[0] === 'Chung') - (a[0] === 'Chung'));
+    const id = i => 'g' + i, body = h('div', { class: 'reader' }, ...G.map(([key, t, ds], gi) => { const s = C.sao.find(x => x.ten === t[0]);
+      return h('section', { id: id(gi) }, h('h2', { class: 'l-h2' }, s && t.length === 1 ? h('a', { href: '#/sao/' + s.slug }, key) : key === 'Chung' ? 'Cách xem chung' : key), ...ds.map(i => dong(ch.lines[i], u.ch, i, { xuoi: key !== 'Chung' }))); }));
+    const sel = h('select', { 'aria-label': 'Tới sao', onchange: () => { const e = document.getElementById(sel.value); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, h('option', { value: '' }, 'Tới sao…'), ...G.map((g, i) => h('option', { value: id(i) }, g[0])));
+    const tools = docTools(body); tools.prepend(sel);
+    setView(h('div', { class: 'crumbs' }, h('a', { href: '#/sach/toan-thu' }, 'Toàn Thư'), ' · Theo cung'), h('h1', { class: 'page-title' }, 'Cung ' + u.ten), tools, body);
+    const n = x => x && { t: x.ten, href: '#/cung/' + x.slug }; lat(n(C.cung[k - 1]), n(C.cung[k + 1]), `${k + 1} / ${C.cung.length}`, '#/sach/toan-thu');
+  }
+  async function renderSua() {
+    setTab('books'); setPager(null);
+    const C = await chude();
+    setView(h('div', { class: 'crumbs' }, h('a', { href: '#/sach/toan-thu' }, 'Toàn Thư')), h('h1', { class: 'page-title' }, 'Chữ Hán đã sửa'),
+      h('p', { class: 'lede' }, 'Bản số hóa có chỗ chép lầm sang chữ gần giống. Chỉ sửa khi một dòng khác trong sách, hoặc quy tắc an sao, cho thấy rõ chữ đúng.'),
+      h('div', { class: 'reader' }, ...C.sua.map(([c, i, a, b, ly]) => h('a', { class: 'sua-row', href: `#/read/toan-thu/toan-thu-${c}?l=${i}` },
+        h('span', { class: 'zh' }, a, ' → ', b), h('span', null, ly), h('span', { class: 'src' }, `${c}:${i}`)))));
   }
 
   const TC = window.TraCuu({ h, setView, setTab, setPager, load, fold, parseQuery });
@@ -457,6 +549,9 @@
       else if (parts[0] === 'search') await renderSearch();
       else if (parts[0] === 'sach' && parts[1]) await renderBook(parts[1]);
       else if (parts[0] === 'sach') await renderBooks();
+      else if (parts[0] === 'sao' && parts[1]) await renderSao(parts[1]);
+      else if (parts[0] === 'cung' && parts[1]) await renderCung(parts[1]);
+      else if (parts[0] === 'sua-chu') await renderSua();
       else if (parts[0] === 'read' && parts[2]) await renderRead(parts[1], parts[2]);
       else await renderLibrary();
     } catch (e) { setView(h('p', { class: 'loading' }, 'Không tải được nội dung. Thử tải lại trang.')); console.error(e); }
