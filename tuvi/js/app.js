@@ -3,7 +3,7 @@
   'use strict';
   const T = window.TuVi;
   const $ = (s, el = document) => el.querySelector(s);
-  const VER = '14';
+  const VER = '15';
 
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);
@@ -380,7 +380,7 @@
       h('h1', { class: 'page-title' }, 'Sách cổ', h('span', { class: 'zh' }, '古籍')),
       h('p', { class: 'lede' }, 'Chữ Hán theo bản Wikisource, kèm phiên âm Hán Việt và bản dịch tiếng Việt.'),
       h('div', { class: 'callout' }, h('span', { class: 'callout-k' }, 'Lưu ý'),
-        h('div', null, 'Bản dịch do AI làm từ chữ Hán. Riêng Tử Vi Đẩu Số Toàn Thư đã đối chiếu với một bản dịch in của người Việt và sửa lại; các sách khác chưa đối chiếu. Phiên âm có thể còn sai ở chữ nhiều âm. Sách tiếng Việt còn bản quyền không được đưa lên đây.')),
+        h('div', null, 'Bản dịch do AI làm từ chữ Hán. Riêng Tử Vi Đẩu Số Toàn Thư đã đối chiếu một phần (khoảng một phần ba số câu, cùng chín chương về các cung) với một bản dịch in của người Việt; các sách khác chưa đối chiếu. Phiên âm có thể còn sai ở chữ nhiều âm. Sách tiếng Việt còn bản quyền không được đưa lên đây.')),
       ...books.map(b => h('a', { class: 'tv-card', href: `#/sach/${b.id}`, style: 'margin-top:1rem' },
         h('div', { class: 'tv-card-t' }, b.title, ' ', h('span', { class: 'zh', style: 'font-family:var(--zh);color:var(--gold);font-size:.8em' }, b.zh)),
         h('div', { class: 'tv-card-d' }, b.desc),
@@ -487,7 +487,7 @@
     setView(h('div', { class: 'crumbs' }, h('a', { href: '#/sach' }, 'Sách')), h('h1', { class: 'page-title' }, b.title, h('span', { class: 'zh' }, b.zh)),
       h('p', { class: 'lede' }, 'Sách gốc của cách xem trên trang này. Nguyên bản viết rải rác, một sao nằm ở bốn năm chương; ở đây đã xếp lại theo sao, cung và chủ đề.'),
       h('div', { class: 'chips' }, chip('', 'Xếp lại'), chip('goc', 'Thứ tự gốc')), ...(kieu === 'goc' ? thu : [...theo, sua]),
-      h('p', { class: 'tv-hint', style: 'margin-top:2rem' }, 'Chữ Hán: ', h('a', { href: b.src, target: '_blank', rel: 'noopener' }, 'Wikisource'), ' (CC BY-SA). Bản dịch do AI làm từ chữ Hán, đã đối chiếu với bản dịch của Vũ Tài Lục.'));
+      h('p', { class: 'tv-hint', style: 'margin-top:2rem' }, 'Chữ Hán: ', h('a', { href: b.src, target: '_blank', rel: 'noopener' }, 'Wikisource'), ' (CC BY-SA). Bản dịch do AI làm từ chữ Hán, mới đối chiếu một phần với bản dịch của Vũ Tài Lục.'));
   }
   async function renderSao(sl) {
     setTab('books');
