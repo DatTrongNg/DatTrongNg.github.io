@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Kiểm tra nhanh toàn hệ thống trên lá số ngẫu nhiên: node tuvi/tools/kiemtra.js [số lá, mặc định 1500] */
-const fs = require('fs'), path = require('path'), T = require('../js/engine.js'), L = require('../js/luan.js'), H = require('../js/hoso.js');
+const fs = require('fs'), path = require('path'), T = require('../js/engine.js'), L = require('../js/luan.js'), H = require('../js/hoso.js'), N = require('../js/noisinh.js');
 const db = {}; for (const t of L.TABLES) db[t] = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/db', t + '.json')));
 const loi = [], sai = (dk, t) => { if (!dk) loi.push(t); };
 // bảng: mọi nguồn chương:dòng đều có thật, mọi sao trong luật đều có vector hoặc là sao đã biết
@@ -11,6 +11,11 @@ for (const e of [...db.sao_cung, ...db.menh_chi]) sai(ref(e.r), `câu ${e.t.slic
 // lịch: đi rồi về, các mốc đã biết
 for (const [d, m, y, k] of [[17, 2, 2026, '1/1'], [29, 1, 2025, '1/1'], [10, 2, 2024, '1/1'], [29, 1, 1968, '1/1'], [19, 4, 1939, '30/2']]) { const l = T.solar2lunar(d, m, y); sai(`${l.day}/${l.month}` === k, `lịch ${d}/${m}/${y}: ${l.day}/${l.month}, đúng là ${k}`); }
 { const l = T.solar2lunar(29, 1, 1968, 8); sai(l.day === 30 && l.month === 12, 'Tết Mậu Thân theo lịch miền Nam'); }
+// nơi sinh: mã không trùng, múi giờ nào cũng tra được, các lần đổi giờ ở Việt Nam, giờ mùa hè, tìm không dấu
+{ const ds = N.nap(JSON.parse(fs.readFileSync(path.join(__dirname, '../data/noisinh.json')))), noi = t => N.tim(ds, t, 1)[0]; sai(new Set(ds.map(p => p.id)).size === ds.length, 'nơi sinh: trùng mã');
+  for (const p of ds) { const o = N.lech(p, 1990, 1, 15); sai(Number.isFinite(o) && Math.abs(o / 60 - p.kinh / 15) < 4 || Math.abs(Math.abs(o / 60 - p.kinh / 15) - 24) < 4, `nơi sinh ${N.nhan(p)}: kinh độ ${p.kinh} mà múi giờ ${o / 60}`); sai(N.theoMa(ds, p.id) === p, `nơi sinh ${p.id}: tra mã sai`); }
+  for (const [t, y, m, d, k] of [['ha noi', 1920, 1, 1, 7], ['ha noi', 1943, 1, 1, 8], ['sai gon', 1945, 6, 1, 9], ['ha noi', 1946, 1, 1, 7], ['ha noi', 1950, 1, 1, 8], ['ha noi', 1955, 1, 1, 7], ['hai phong', 1955, 1, 1, 8], ['sai gon', 1955, 1, 1, 8], ['sai gon', 1957, 1, 1, 7], ['sai gon', 1960, 1, 1, 8], ['da lat', 1975, 6, 12, 8], ['da lat', 1975, 6, 13, 7], ['vinh linh', 1970, 1, 1, 7], ['paris', 2026, 2, 18, 1], ['paris', 2026, 7, 1, 2], ['praha', 1985, 7, 1, 2]]) { const p = noi(t), o = N.lech(p, y, m, d, 12, 0) / 60; sai(o === k, `giờ ở ${t} ${d}/${m}/${y}: UTC+${o}, đúng ra +${k}`); }
+  for (const [t, k] of [['nghe an', 'Nghệ An'], ['Sài Gòn', 'TP. Hồ Chí Minh'], ['quy nhon', 'Bình Định'], ['hue', 'Thừa Thiên Huế'], ['ban me thuot', 'Đắk Lắk'], ['berlin', 'Berlin (Đức)']]) sai(noi(t) && N.nhan(noi(t)) === k, `tìm "${t}" ra ${noi(t) && N.nhan(noi(t))}`); sai(!noi('xyzt'), 'tìm chữ lạ vẫn ra'); }
 let s = 4321; const R = n => { s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff; return Math.floor(s / 65536) % n; };
 for (let i = 0; i < (+process.argv[2] || 1500); i++) {
   const g = { d: 1 + R(28), m: 1 + R(12), y: 1901 + R(142), hourBranch: R(12), male: !!R(2) }, ten = JSON.stringify(g);

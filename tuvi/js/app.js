@@ -3,7 +3,7 @@
   'use strict';
   const T = window.TuVi;
   const $ = (s, el = document) => el.querySelector(s);
-  const VER = '16';
+  const VER = '17';
 
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);
@@ -94,14 +94,6 @@
   }
 
   /* ---------- lập lá số ---------- */
-  const PLACES = [
-    { id: 'hn', name: 'Hà Nội', tz: 7, lon: 105.85 },
-    { id: 'hue', name: 'Huế', tz: 7, lon: 107.58 },
-    { id: 'dn', name: 'Đà Nẵng', tz: 7, lon: 108.22 },
-    { id: 'hcm', name: 'TP. Hồ Chí Minh', tz: 7, lon: 106.70 },
-    { id: 'paris', name: 'Paris', tz: 1, lon: 2.35 },
-    { id: 'other', name: 'Nơi khác (tự nhập)', tz: null, lon: null },
-  ];
   const GRID = [[5, 6, 7, 8], [4, null, null, 9], [3, null, null, 10], [2, 1, 0, 11]];
   const LUC_CAT = new Set(['Tả Phù', 'Hữu Bật', 'Văn Xương', 'Văn Khúc', 'Thiên Khôi', 'Thiên Việt', 'Lộc Tồn', 'Thiên Mã']);
   const LUC_SAT = new Set(['Kình Dương', 'Đà La', 'Hỏa Tinh', 'Linh Tinh', 'Địa Không', 'Địa Kiếp']);
@@ -112,9 +104,39 @@
     return Object.fromEntries(q.split('&').filter(Boolean).map(kv => kv.split('=').map(decodeURIComponent)));
   }
 
+  /* Ô nơi sinh: gõ tên có dấu hay không dấu, chọn trong gợi ý. o.chon là nơi đang chọn, null khi chữ gõ vào không có trong danh sách. */
+  function oNoiSinh(ds, dau, khiDoi) {
+    const N = window.NoiSinh, inp = h('input', { type: 'text', role: 'combobox', 'aria-expanded': 'false', 'aria-autocomplete': 'list', 'aria-controls': 'noi-ds', autocomplete: 'off', autocapitalize: 'words', spellcheck: 'false', placeholder: 'Gõ tỉnh hoặc thành phố' });
+    const hop = h('div', { class: 'noi-ds', id: 'noi-ds', role: 'listbox', 'aria-label': 'Gợi ý nơi sinh' }), o = { chon: dau, el: h('div', { class: 'noi' }, h('label', null, 'Nơi sinh', inp), hop), chu: () => inp.value.trim() };
+    let hien = [], tro = -1;
+    const dong = () => { hop.hidden = true; tro = -1; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); };
+    const lay = p => { const doi = p !== o.chon; o.chon = p; inp.value = N.nhan(p); dong(); if (doi && khiDoi) khiDoi(); };
+    const toDam = () => { [...hop.children].forEach((x, i) => x.setAttribute('aria-selected', i === tro)); if (tro >= 0) inp.setAttribute('aria-activedescendant', `noi-${tro}`); };
+    const ve = () => {
+      hien = N.tim(ds, inp.value); tro = -1;
+      hop.replaceChildren(...(hien.length ? hien.map((p, i) => h('div', { class: 'noi-d', id: `noi-${i}`, role: 'option', onclick: () => { lay(p); inp.blur(); } }, p.ten, h('small', null, [p.phu, p.mien ? '' : p.nuoc].filter(Boolean).join(' · '))))
+        : [h('div', { class: 'noi-d noi-0' }, 'Không thấy tên này. Hãy gõ thành phố lớn gần đó nhất.')]));
+      hop.hidden = false; inp.setAttribute('aria-expanded', 'true');
+    };
+    o.chot = () => { const t = o.chu(); if (o.chon && t === N.nhan(o.chon)) return dong(); if (!t && o.chon) return lay(o.chon); const p = N.tim(ds, t, 1)[0]; if (p && t) lay(p); else { o.chon = null; dong(); } };
+    hop.addEventListener('mousedown', e => e.preventDefault());      // giữ con trỏ trong ô để chạm là chọn
+    // chạm vào là ô trống sẵn để gõ, tên đang chọn hiện mờ; bỏ đi không gõ gì thì tên cũ trở lại
+    inp.onfocus = () => { if (o.chon) { inp.placeholder = N.nhan(o.chon); inp.value = ''; } ve(); };
+    inp.onclick = () => { if (hop.hidden) inp.onfocus(); };
+    inp.oninput = () => ve();
+    inp.onblur = () => o.chot();
+    inp.onkeydown = e => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (hop.hidden) ve(); if (hien.length) { tro = (tro + (e.key === 'ArrowDown' ? 1 : tro < 0 ? 0 : -1) + hien.length) % hien.length; toDam(); } }
+      else if (e.key === 'Enter' && !hop.hidden && (tro >= 0 || !o.chon || o.chu() !== N.nhan(o.chon))) { e.preventDefault(); if (hien.length && (tro >= 0 || o.chu())) lay(hien[Math.max(tro, 0)]); else o.chot(); inp.select(); }
+      else if (e.key === 'Escape' && o.chon) lay(o.chon);
+    };
+    if (dau) inp.value = N.nhan(dau); dong();
+    return o;
+  }
+
   async function renderLaso() {
     setTab('laso'); setPager(null);
-    const starsDb = await load('stars.json');
+    const N = window.NoiSinh, [starsDb, noi] = await Promise.all([load('stars.json'), load('noisinh.json').then(N.nap)]);
     const q = parseQuery();
     const f = {};
     const field = (label, el, cls) => h('label', { class: cls }, label, el);
@@ -127,38 +149,26 @@
     f.time = h('input', { type: 'time', value: q.t || '' });
     f.hb = h('select', null, h('option', { value: '' }, 'Tính từ giờ đồng hồ'), ...T.BR.map((b, i) => h('option', { value: i }, `Giờ ${b}`)));
     f.g = h('select', null, h('option', { value: 'nam' }, 'Nam'), h('option', { value: 'nu' }, 'Nữ'));
-    f.place = h('select', null, ...PLACES.map(p => h('option', { value: p.id }, p.name)));
-    f.tz = h('input', { type: 'number', step: '0.5', value: q.tz || '7' });
-    f.lon = h('input', { type: 'number', step: '0.01', value: q.lon || '105.85' });
-    f.dst = h('input', { type: 'checkbox' });
-    if (q.g) f.g.value = q.g; if (q.hb) f.hb.value = q.hb; if (q.dst === '1') f.dst.checked = true;
-    if (q.p) f.place.value = q.p;
+    if (q.g) f.g.value = q.g; if (q.hb) f.hb.value = q.hb;
+    let lich = q.l ? +q.l : null, giuBay = q.k === '1';      // lich: 7 hoặc 8 khi tự chọn âm lịch miền Bắc, miền Nam; giuBay: nơi ấy dùng giờ Hà Nội dù giờ chính thức là UTC+8
+    const xoaChon = () => { lich = null; giuBay = false; };
+    // liên kết cũ: p là mã cũ, hoặc chỉ có múi giờ và kinh độ nhập tay
+    const noiCu = (q.p && N.theoMa(noi, q.p)) || (q.tz && q.lon ? N.tuNhap(+q.tz + (q.dst === '1' ? 1 : 0), +q.lon) : noi[0]);
+    f.noi = oNoiSinh(noi, noiCu, xoaChon);
     const solarBox = field('Ngày sinh (dương lịch)', f.date);
     const lunarBox = h('label', { class: 'full' }, 'Ngày sinh (âm lịch)', h('div', { class: 'row' }, f.ad, f.am, f.ay, h('label', null, f.leap, 'tháng nhuận')));
     lunarBox.style.display = 'none';
     const timeBox = field('Giờ sinh (đồng hồ)', f.time);
-    const tzBox = field('Múi giờ (UTC+)', f.tz), lonBox = field('Kinh độ (°Đông)', f.lon);
-    const err = h('div', { class: 'tv-err' });
-    let lich = q.l ? +q.l : null;       // 8: âm lịch miền Nam 1968–1975
+    const err = h('div', { class: 'tv-err', role: 'alert' });
     const out = h('div');
-    const syncPlace = () => {
-      const p = PLACES.find(x => x.id === f.place.value);
-      if (p && p.tz != null) { f.tz.value = p.tz; f.lon.value = p.lon; }
-    };
-    f.place.onchange = syncPlace;
-    f.tz.oninput = f.lon.oninput = () => { f.place.value = 'other'; };
-    f.date.onchange = f.ay.onchange = () => { lich = null; };
-    f.mode.onchange = () => {
-      const al = f.mode.value === 'al';
-      lunarBox.style.display = al ? '' : 'none'; solarBox.style.display = al ? 'none' : '';
-      if (al && f.hb.value === '') f.hb.value = '0';
-    };
+    f.date.onchange = f.ay.onchange = xoaChon;
+    f.mode.onchange = () => { const al = f.mode.value === 'al'; lunarBox.style.display = al ? '' : 'none'; solarBox.style.display = al ? 'none' : ''; };
     const form = h('form', { class: 'tv-form', onsubmit: e => { e.preventDefault(); go(true); } },
       field('Lịch', f.mode), solarBox, lunarBox, timeBox, field('Hoặc chọn thẳng giờ chi', f.hb), field('Giới tính', f.g),
-      field('Nơi sinh', f.place), tzBox, lonBox,
-      h('div', { class: 'row full' }, h('label', null, f.dst, 'Lúc đó nơi sinh đang dùng giờ mùa hè'),
-        h('button', { class: 'tv-btn', type: 'submit' }, 'Lập lá số')),
-      h('div', { class: 'tv-hint full' }, 'Mọi tính toán chạy trên trình duyệt của bạn; không có dữ liệu nào được gửi đi. Giờ chi được tính theo giờ mặt trời tại nơi sinh (xem mục ', h('a', { href: '#/doc/am-lich-gio' }, 'Âm lịch và giờ sinh'), ').'),
+      f.noi.el,
+      h('div', { class: 'tv-hint full' }, 'Nơi sinh: chọn tỉnh hoặc thành phố gần nhất là đủ, cách 100 km cũng chỉ lệch chừng 4–5 phút. Múi giờ, giờ mùa hè của đúng ngày ấy trang tự tra (xem mục ', h('a', { href: '#/doc/am-lich-gio' }, 'Âm lịch và giờ sinh'), ').'),
+      h('div', { class: 'row full' }, h('button', { class: 'tv-btn', type: 'submit' }, 'Lập lá số')),
+      h('div', { class: 'tv-hint full' }, 'Mọi tính toán chạy trên trình duyệt của bạn; không có dữ liệu nào được gửi đi.'),
       err);
     setView(
       h('div', { class: 'eyebrow' }, 'Công cụ'),
@@ -167,36 +177,48 @@
       form, out);
     view().classList.add('wide');
 
+    const hai = n => String(n).padStart(2, '0'), gio = t => `${hai(Math.floor(t / 60) % 24)}:${hai(Math.floor(t % 60))}`;
+    /* Dời giờ đồng hồ đi vài phút, có thể sang ngày khác. */
+    const doi = (y, m, d, t, them) => { const x = new Date(Date.UTC(2000, 0, 1)); x.setUTCFullYear(y, m - 1, d); x.setUTCMinutes(t + them); const o = { y: x.getUTCFullYear(), m: x.getUTCMonth() + 1, d: x.getUTCDate(), hh: x.getUTCHours(), mi: x.getUTCMinutes() }; return Object.assign(o, { ngay: `${o.y}-${hai(o.m)}-${hai(o.d)}`, gio: `${hai(o.hh)}:${hai(o.mi)}` }); };
+    const nut = (chu, lam) => h('button', { type: 'button', class: 'chip', onclick: () => { lam(); go(false); } }, chu);
+
     function go(scroll) {
-      err.textContent = '';
-      const male = f.g.value === 'nam';
-      let c;
+      err.textContent = ''; f.noi.chot();
+      const male = f.g.value === 'nam', al = f.mode.value === 'al', hb = f.hb.value === '' ? null : +f.hb.value, p = f.noi.chon, dau = [];
+      let c, d, m, y;
       try {
-        const hb = f.hb.value === '' ? null : +f.hb.value;
-        if (f.mode.value === 'al') {
-          const s = T.lunar2solar(+f.ad.value, +f.am.value, +f.ay.value, f.leap.checked, lich || undefined);
+        if (!p) throw new Error(`Không thấy “${f.noi.chu()}” trong danh sách nơi sinh. Hãy gõ tỉnh hoặc thành phố lớn gần đó nhất.`);
+        if (al) {
+          const s = T.lunar2solar(+f.ad.value, +f.am.value, +f.ay.value, f.leap.checked, lich || N.lich(p, +f.ay.value) || undefined);
           if (!s) throw new Error('Ngày âm lịch không hợp lệ (năm đó có thể không có tháng nhuận này).');
-          c = T.fromSolar({ d: s[0], m: s[1], y: s[2], hourBranch: hb == null ? 0 : hb, male, calTz: lich });
-          c.inputSolar = s;
+          [d, m, y] = s;
         } else {
           if (!f.date.value) throw new Error('Chưa nhập ngày sinh.');
-          const [y, m, d] = f.date.value.split('-').map(Number);
-          if (hb == null) {
-            if (!f.time.value) throw new Error('Chưa nhập giờ sinh, hoặc hãy chọn thẳng giờ chi.');
-            const [hh, mi] = f.time.value.split(':').map(Number);
-            c = T.fromSolar({ d, m, y, hh: hh - (f.dst.checked ? 1 : 0), mi, tz: +f.tz.value, lon: +f.lon.value, male, calTz: lich });
-          } else c = T.fromSolar({ d, m, y, hourBranch: hb, male, calTz: lich });
-          c.inputSolar = [d, m, y];
+          [y, m, d] = f.date.value.split('-').map(Number);
         }
+        const calTz = lich || N.lich(p, y);
+        if (hb != null) c = T.fromSolar({ d, m, y, hourBranch: hb, male, calTz });
+        else {
+          if (!f.time.value) throw new Error('Chưa nhập giờ sinh, hoặc hãy chọn thẳng giờ chi.');
+          const [hh, mi] = f.time.value.split(':').map(Number), t = hh * 60 + mi, hai8 = N.haiGio(p, y, m, d, hh, mi), lech = hai8 && giuBay ? 420 : N.lech(p, y, m, d, hh, mi);
+          const lap = (tz, x = { d, m, y, hh, mi }) => T.fromSolar({ d: x.d, m: x.m, y: x.y, hh: x.hh, mi: x.mi, tz: tz / 60, lon: p.kinh, male, calTz }); c = lap(lech);
+          // giờ đồng hồ ra giờ mặt trời, và ranh giới giờ chi gần nhất
+          dau.push([`${N.nhan(p)}, ngày ${d}/${m}/${y}: đồng hồ chạy theo ${N.chuMui(lech)}${N.muaHe(p, y, m, d, hh, mi) ? ' (giờ mùa hè)' : ''}. ${f.time.value} trên đồng hồ là ${gio(c.solarMinutes)} giờ mặt trời, thuộc `, h('b', null, `giờ ${T.BR[c.h]}`), '.']);
+          const k = (c.solarMinutes + 60) % 120, sau = Math.ceil(120 - k), truoc = Math.floor(k); let gan = sau <= 10 ? sau : truoc < 10 ? -truoc - 1 : 0;
+          if (gan) { let x = doi(y, m, d, t, gan); while (lap(lech, x).h === c.h) x = doi(y, m, d, t, gan += Math.sign(gan)); const ben = T.BR[(c.h + (gan > 0 ? 1 : 11)) % 12]; dau.push([gan > 0 ? `Sát ranh giới: từ ${x.gio} theo đồng hồ đã là giờ ${ben}. ` : `Sát ranh giới: tới ${x.gio} theo đồng hồ vẫn là giờ ${ben}. `, 'Giấy tờ thường làm tròn giờ, nên xem cả hai lá. ', nut(`Xem lá giờ ${ben}`, () => { f.mode.value = 'dl'; f.mode.onchange(); f.date.value = x.ngay; f.time.value = x.gio; })]); }
+          if (hai8 && (giuBay || lap(420).h !== c.h)) dau.push([giuBay ? 'Đang tính theo UTC+7; giờ chính thức ở đây khi ấy là UTC+8. ' : y < 1956 ? `Vùng kháng chiến khi ấy giữ giờ UTC+7: sinh ở đó thì là giờ ${T.BR[lap(420).h]}. ` : `Nếu sinh ở vùng dùng giờ Hà Nội (UTC+7) thì là giờ ${T.BR[lap(420).h]}. `, nut(giuBay ? 'Tính theo UTC+8' : 'Tính theo UTC+7', () => { giuBay = !giuBay; })]);
+        }
+        c.inputSolar = [d, m, y];
       } catch (e) { err.textContent = e.message; out.replaceChildren(); return; }
-      const qs = new URLSearchParams({ d: f.date.value, t: f.time.value, g: f.g.value, tz: f.tz.value, lon: f.lon.value, p: f.place.value, dst: f.dst.checked ? 1 : 0, ...(f.hb.value !== '' ? { hb: f.hb.value } : {}), ...(lich ? { l: lich } : {}) });
-      if (f.mode.value === 'dl') history.replaceState(null, '', `#/laso?${qs}`);
-      const lz = h('div'), ghi = [], [sd, sm, sy] = c.inputSolar, l7 = T.solar2lunar(sd, sm, sy, 7), l8 = T.solar2lunar(sd, sm, sy, 8), le = l7.day !== l8.day || l7.month !== l8.month;
-      if (le && sy < 1968) ghi.push(['Trước năm 1968 âm lịch ở Việt Nam đi theo UTC+8, nên ngày âm ở đây có thể lệch một ngày so với các trang chỉ dùng UTC+7.']);
-      if (le && sy >= 1968 && sy <= 1975) ghi.push([lich === 8 ? 'Đang dùng âm lịch miền Nam. ' : 'Quanh ngày này âm lịch miền Nam (1968–1975) lệch một ngày so với miền Bắc. ', h('button', { type: 'button', class: 'chip', onclick: () => { lich = lich === 8 ? null : 8; go(false); } }, lich === 8 ? 'Dùng lịch miền Bắc' : 'Sinh ở miền Nam: dùng lịch này')]);
+      const cu = p.id === 'other' ? { tz: p.mui, lon: p.kinh } : {};
+      history.replaceState(null, '', `#/laso?${new URLSearchParams({ d: `${y}-${hai(m)}-${hai(d)}`, t: f.time.value, g: f.g.value, p: p.id, ...cu, ...(hb != null ? { hb } : {}), ...(lich ? { l: lich } : {}), ...(giuBay ? { k: 1 } : {}) })}`);
+      const lz = h('div'), ghi = [], l7 = T.solar2lunar(d, m, y, 7), l8 = T.solar2lunar(d, m, y, 8), le = l7.day !== l8.day || l7.month !== l8.month, nam8 = (lich || N.lich(p, y)) === 8;
+      if (le && y < 1968) ghi.push(['Trước năm 1968 âm lịch ở Việt Nam đi theo UTC+8, nên ngày âm ở đây có thể lệch một ngày so với các trang chỉ dùng UTC+7.']);
+      if (le && y >= 1968 && y <= 1975) ghi.push([nam8 ? 'Đang dùng âm lịch miền Nam (1968–1975), quanh ngày này lệch một ngày so với miền Bắc. ' : 'Quanh ngày này âm lịch miền Nam (1968–1975) lệch một ngày so với miền Bắc. ', nut(nam8 ? 'Dùng lịch miền Bắc' : 'Dùng lịch miền Nam', () => { lich = nam8 ? 7 : 8; })]);
       if (c.lunar.leap) ghi.push([`Sinh tháng ${c.lunar.month} nhuận: an sao theo tháng ${c.m}, như Toàn Thư 2-0:3.`]);
       if (c.ys === 6) ghi.push(['Tuổi Canh: Khôi ở Sửu, Việt ở Mùi theo Toàn Thư 2-0:28. Nhiều phần mềm Việt đặt ở Ngọ, Dần.']);
-      out.replaceChildren(renderChart(c, starsDb), ...ghi.map(x => h('p', { class: 'tv-hint' }, ...x)), lz);
+      const dong = (L, cls) => L.map(x => h('p', { class: cls }, ...x));
+      out.replaceChildren(h('div', { class: 'tv-dau' }, ...dong(dau)), renderChart(c, starsDb), ...dong(ghi, 'tv-hint'), lz);
       TC.luan(c).then(x => lz.replaceChildren(x), e => console.error(e));
       if (scroll) out.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -254,7 +276,7 @@
       h('div', { class: 'c-title' }, 'Lá số tử vi'),
       h('div', { class: 'c-row' }, `${c.male ? 'Nam' : 'Nữ'} · dương lịch ${solarStr}`),
       h('div', { class: 'c-row' }, `Âm lịch: ${lunar.day}/${lunar.month}${lunar.leap ? ' (nhuận)' : ''} năm ${yearName}, giờ ${BR[c.h]}`),
-      c.solarMinutes != null ? h('div', { class: 'c-sub' }, `Giờ mặt trời ≈ ${String(Math.floor(c.solarMinutes / 60)).padStart(2, '0')}:${String(Math.round(c.solarMinutes % 60)).padStart(2, '0')}${c.tyNextDay ? ' (giờ Tý đầu, đã tính sang ngày sau)' : ''}`) : null,
+      c.solarMinutes != null ? h('div', { class: 'c-sub' }, `Giờ mặt trời ≈ ${String(Math.floor(c.solarMinutes / 60)).padStart(2, '0')}:${String(Math.floor(c.solarMinutes % 60)).padStart(2, '0')}${c.tyNextDay ? ' (giờ Tý đầu, đã tính sang ngày sau)' : ''}`) : null,
       h('div', { class: 'c-sub' }, `Ngày ${ST[dp[0]]} ${BR[dp[1]]}`),
       h('div', { class: 'c-row' }, `${(c.ys % 2 === 0) ? 'Dương' : 'Âm'} ${c.male ? 'nam' : 'nữ'} · ${c.forward ? 'đi thuận' : 'đi nghịch'}`),
       h('div', { class: 'c-row' }, `Bản mệnh: ${c.banMenh} · ${c.cucName}`),

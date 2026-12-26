@@ -535,10 +535,23 @@ body.hide-zh .zh-opt, body.hide-hv .hv, body.hide-notes .note { display: none; }
 .callout.debate .callout-k { color: #8a4b9c; }
 
 /* form */
-.tv-form { background: var(--paper); border: 1px solid var(--border); border-radius: 14px; padding: 1rem 1.1rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .8rem 1rem; }
+.tv-form { margin-top: 1rem; background: var(--paper); border: 1px solid var(--border); border-radius: 14px; padding: 1rem 1.1rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .8rem 1rem; }
 .tv-form label { display: flex; flex-direction: column; gap: .25rem; font-size: .8rem; color: var(--mid); }
 .tv-form input, .tv-form select { font: inherit; font-size: .95rem; padding: .45rem .55rem; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: var(--dark); }
 .tv-form .full { grid-column: 1 / -1; }
+@media (max-width: 640px) { .tv-form input, .tv-form select { font-size: 16px; } }
+.noi { position: relative; grid-column: span 2; }
+@media (max-width: 640px) { .noi { grid-column: 1 / -1; } }
+.tv-dau { margin: 1rem 0 .9rem; font-size: .92rem; color: var(--mid); }
+.tv-dau p { margin: 0 0 .45rem; }
+.noi-ds { position: absolute; z-index: 20; left: 0; top: 100%; margin-top: 4px; width: 100%; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); overflow: hidden; }
+.noi-ds[hidden] { display: none; }
+.noi-d { padding: .5rem .7rem; font-size: .95rem; color: var(--dark); cursor: pointer; }
+.noi-d + .noi-d { border-top: 1px solid var(--border); }
+.noi-d small { display: block; font-size: .76rem; color: var(--light); }
+.noi-d small:empty { display: none; }
+.noi-d:hover, .noi-d[aria-selected="true"] { background: var(--paper); }
+.noi-0 { cursor: default; color: var(--mid); }
 .tv-form .row { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; font-size: .88rem; color: var(--dark); }
 .tv-form .row label { flex-direction: row; align-items: center; gap: .35rem; font-size: .88rem; color: var(--dark); }
 .tv-btn { font: inherit; background: var(--green); color: #fff; border: 0; border-radius: 999px; padding: .55rem 1.2rem; cursor: pointer; font-size: .92rem; }
